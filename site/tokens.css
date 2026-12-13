@@ -1,0 +1,476 @@
+/* Hallmark · theme: custom · idea: "The Android head-unit launcher and this product page run from the same Look token engine." · vibe: "automotive cockpit clarity on obsidian glass" */
+/* Hallmark · pre-emit critique: P5 H5 E4 S5 R4 V5 · weakest: E, strict token separation between page shell and simulated 1024x600 screen · surface: absolute */
+
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("./assets/fonts/atkinson_next_regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("./assets/fonts/atkinson_next_medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("./assets/fonts/atkinson_next_semibold.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* Fonts */
+  --font-display: "Atkinson Hyperlegible Next", system-ui, sans-serif;
+  --font-body: "Atkinson Hyperlegible Next", system-ui, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, monospace;
+
+  /* Spacing rhythm (Rule 24a: all padding, margin, gap use these tokens) */
+  --space-0: 0px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+  --space-24: 96px;
+  --space-32: 128px;
+
+  /* Container & type scale */
+  --container-max: 1400px;
+  --text-hero: clamp(2.4rem, 4.4vw, 3.75rem);
+  --text-section: clamp(2.1rem, 3.2vw, 2.75rem);
+  --text-title: clamp(1.25rem, 1.7vw, 1.5rem);
+  --text-body: 1rem;
+  --text-small: 0.875rem;
+  --text-caption: 0.8125rem;
+
+  /* Look geometry & density defaults (matching Look.java Default Night) */
+  --ad-radius-outer: 26px;
+  --ad-radius-inner: 16px;
+  --ad-radius-control: 12px;
+  --ad-radius-pill: 999px;
+  --ad-card-opacity: 1;
+  --ad-glass-blur: 18px;
+  --ad-outline-w: 1px;
+  --ad-text-scale: 1;
+
+  /* Z-index layers */
+  --z-base: 1;
+  --z-sticky: 20;
+  --z-sticky-nav: 30;
+  --z-modal: 50;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 150ms;
+  --dur-med: 240ms;
+
+  /* Default Night Palette (colors_ad.xml Night in OKLCH) */
+  --color-canvas: oklch(0.16 0.014 250);
+  --color-surface-1: oklch(0.21 0.015 250);
+  --color-surface-2: oklch(0.25 0.017 250);
+  --color-surface-3: oklch(0.30 0.018 250);
+  --color-glass: oklch(0.20 0.016 250 / 0.78);
+  --color-glass-clear: oklch(0.19 0.016 250 / 0.62);
+  --color-edge: rgb(255 255 255 / 0.11);
+  --color-edge-strong: rgb(255 255 255 / 0.22);
+  --color-separator: rgb(255 255 255 / 0.09);
+
+  --color-ink-1: oklch(0.96 0.005 240);
+  --color-ink-2: oklch(0.79 0.015 245);
+  --color-ink-3: oklch(0.67 0.016 245);
+
+  --color-accent: oklch(0.77 0.125 204);
+  --color-accent-pressed: oklch(0.70 0.125 204);
+  --color-accent-ink: oklch(0.10 0.025 205);
+  --color-accent-text: oklch(0.80 0.115 204);
+
+  --color-ok: oklch(0.77 0.155 156);
+  --color-ok-ink: oklch(0.18 0.045 156);
+  --color-caution: oklch(0.81 0.155 82);
+  --color-caution-ink: oklch(0.20 0.05 82);
+  --color-alert: oklch(0.69 0.19 25);
+  --color-alert-ink: oklch(0.98 0.01 25);
+
+  --color-scrim: rgb(5 7 10 / 0.72);
+  --color-shadow: 0 20px 56px rgb(0 0 0 / 0.36);
+
+  /* Wallpaper tokens (overridden per theme / Look wallpaper choice) */
+  --wallpaper-stop-1: oklch(0.16 0.014 250);
+  --wallpaper-stop-2: oklch(0.16 0.014 250);
+  --wallpaper-stop-3: oklch(0.16 0.014 250);
+  --wallpaper-glow: oklch(0.16 0.014 250 / 0);
+  --ad-wallpaper-gradient: none;
+
+  /* Simulator internal computed tokens derived from surface + card opacity */
+  --ad-card-fill: var(--color-surface-1);
+  --ad-card-sub-fill: var(--color-surface-2);
+  --ad-card-deep-fill: var(--color-surface-3);
+}
+
+/* ---------------- POLARITY: DAY ---------------- */
+[data-polarity="day"] {
+  --color-canvas: oklch(0.925 0.008 240);
+  --color-surface-1: oklch(0.99 0.004 240);
+  --color-surface-2: oklch(0.955 0.006 240);
+  --color-surface-3: oklch(0.905 0.008 240);
+  --color-glass: oklch(0.98 0.006 240 / 0.78);
+  --color-glass-clear: oklch(0.98 0.006 240 / 0.62);
+  --color-edge: rgb(14 17 22 / 0.11);
+  --color-edge-strong: rgb(14 17 22 / 0.24);
+  --color-separator: rgb(14 17 22 / 0.09);
+
+  --color-ink-1: oklch(0.18 0.012 248);
+  --color-ink-2: oklch(0.39 0.016 245);
+  --color-ink-3: oklch(0.49 0.016 245);
+
+  --color-accent: oklch(0.51 0.105 206);
+  --color-accent-pressed: oklch(0.45 0.105 206);
+  --color-accent-ink: oklch(0.99 0.004 206);
+  --color-accent-text: oklch(0.46 0.10 206);
+
+  --color-ok: oklch(0.49 0.13 156);
+  --color-ok-ink: oklch(0.99 0.004 156);
+  --color-caution: oklch(0.55 0.13 78);
+  --color-caution-ink: oklch(0.99 0.004 78);
+  --color-alert: oklch(0.52 0.18 27);
+  --color-alert-ink: oklch(0.99 0.004 27);
+
+  --color-scrim: rgb(14 17 22 / 0.45);
+  --color-shadow: 0 22px 54px rgb(14 17 22 / 0.12);
+}
+
+/* ---------------- LOOK STYLES (Look.java 1:1) ---------------- */
+[data-polarity="night"][data-style="oled"] {
+  --color-canvas: oklch(0.08 0.008 250);
+  --color-surface-1: oklch(0.13 0.009 250);
+  --color-surface-2: oklch(0.17 0.011 250);
+  --color-surface-3: oklch(0.22 0.013 250);
+  --color-glass: oklch(0.11 0.008 250 / 0.84);
+  --color-glass-clear: oklch(0.10 0.008 250 / 0.66);
+  --color-edge: rgb(255 255 255 / 0.14);
+}
+
+[data-polarity="day"][data-style="oled"] {
+  --color-canvas: oklch(0.995 0.002 240);
+  --color-surface-1: oklch(0.955 0.005 240);
+  --color-surface-2: oklch(0.915 0.006 240);
+  --color-surface-3: oklch(0.875 0.008 240);
+}
+
+[data-polarity="night"][data-style="contrast"] {
+  --color-canvas: oklch(0.04 0.006 250);
+  --color-surface-1: oklch(0.13 0.008 250);
+  --color-surface-2: oklch(0.18 0.01 250);
+  --color-surface-3: oklch(0.24 0.012 250);
+  --color-ink-1: oklch(0.99 0.002 240);
+  --color-ink-2: oklch(0.88 0.01 245);
+  --color-ink-3: oklch(0.76 0.012 245);
+  --color-edge: rgb(255 255 255 / 0.34);
+  --color-edge-strong: rgb(255 255 255 / 0.62);
+  --ad-outline-w: 1.5px;
+}
+
+[data-polarity="day"][data-style="contrast"] {
+  --color-canvas: oklch(0.995 0.002 240);
+  --color-surface-1: oklch(0.96 0.004 240);
+  --color-surface-2: oklch(0.91 0.006 240);
+  --color-surface-3: oklch(0.85 0.008 240);
+  --color-ink-1: oklch(0.08 0.008 250);
+  --color-ink-2: oklch(0.24 0.012 248);
+  --color-ink-3: oklch(0.34 0.012 248);
+  --color-edge: rgb(14 17 22 / 0.36);
+  --color-edge-strong: rgb(14 17 22 / 0.70);
+  --ad-outline-w: 1.5px;
+}
+
+[data-polarity="night"][data-style="warm"] {
+  --color-canvas: oklch(0.16 0.018 55);
+  --color-surface-1: oklch(0.21 0.02 55);
+  --color-surface-2: oklch(0.25 0.022 55);
+  --color-surface-3: oklch(0.30 0.024 55);
+  --color-glass: oklch(0.20 0.02 55 / 0.80);
+  --color-glass-clear: oklch(0.18 0.02 55 / 0.62);
+  --color-accent: oklch(0.78 0.145 78);
+  --color-accent-pressed: oklch(0.71 0.145 78);
+  --color-accent-ink: oklch(0.18 0.045 70);
+  --color-accent-text: oklch(0.82 0.14 78);
+}
+
+[data-polarity="day"][data-style="warm"] {
+  --color-canvas: oklch(0.92 0.018 75);
+  --color-surface-1: oklch(0.975 0.01 75);
+  --color-surface-2: oklch(0.935 0.015 75);
+  --color-surface-3: oklch(0.885 0.018 75);
+  --color-glass: oklch(0.96 0.012 75 / 0.80);
+  --color-glass-clear: oklch(0.96 0.012 75 / 0.64);
+  --color-accent: oklch(0.54 0.135 65);
+  --color-accent-pressed: oklch(0.47 0.135 65);
+  --color-accent-ink: oklch(0.99 0.004 75);
+  --color-accent-text: oklch(0.48 0.13 65);
+}
+
+/* ---------------- ACCENT OVERRIDES (Look.java 9 accents) ---------------- */
+[data-polarity="night"][data-accent="teal"] {
+  --color-accent: oklch(0.77 0.125 204);
+  --color-accent-pressed: oklch(0.70 0.125 204);
+  --color-accent-ink: oklch(0.10 0.025 205);
+  --color-accent-text: oklch(0.80 0.115 204);
+}
+[data-polarity="day"][data-accent="teal"] {
+  --color-accent: oklch(0.51 0.105 206);
+  --color-accent-pressed: oklch(0.44 0.105 206);
+  --color-accent-ink: oklch(0.99 0.004 206);
+  --color-accent-text: oklch(0.46 0.10 206);
+}
+
+[data-polarity="night"][data-accent="amber"] {
+  --color-accent: oklch(0.78 0.145 78);
+  --color-accent-pressed: oklch(0.71 0.145 78);
+  --color-accent-ink: oklch(0.18 0.045 70);
+  --color-accent-text: oklch(0.82 0.14 78);
+}
+[data-polarity="day"][data-accent="amber"] {
+  --color-accent: oklch(0.54 0.135 65);
+  --color-accent-pressed: oklch(0.47 0.135 65);
+  --color-accent-ink: oklch(0.99 0.004 75);
+  --color-accent-text: oklch(0.48 0.13 65);
+}
+
+[data-polarity="night"][data-accent="blue"] {
+  --color-accent: oklch(0.73 0.145 255);
+  --color-accent-pressed: oklch(0.66 0.145 255);
+  --color-accent-ink: oklch(0.16 0.04 255);
+  --color-accent-text: oklch(0.77 0.14 255);
+}
+[data-polarity="day"][data-accent="blue"] {
+  --color-accent: oklch(0.50 0.175 262);
+  --color-accent-pressed: oklch(0.44 0.175 262);
+  --color-accent-ink: oklch(0.99 0.004 262);
+  --color-accent-text: oklch(0.46 0.165 262);
+}
+
+[data-polarity="night"][data-accent="green"] {
+  --color-accent: oklch(0.77 0.155 156);
+  --color-accent-pressed: oklch(0.70 0.155 156);
+  --color-accent-ink: oklch(0.17 0.045 156);
+  --color-accent-text: oklch(0.80 0.145 156);
+}
+[data-polarity="day"][data-accent="green"] {
+  --color-accent: oklch(0.49 0.13 156);
+  --color-accent-pressed: oklch(0.43 0.13 156);
+  --color-accent-ink: oklch(0.99 0.004 156);
+  --color-accent-text: oklch(0.45 0.125 156);
+}
+
+[data-polarity="night"][data-accent="red"] {
+  --color-accent: oklch(0.71 0.17 24);
+  --color-accent-pressed: oklch(0.64 0.17 24);
+  --color-accent-ink: oklch(0.18 0.04 24);
+  --color-accent-text: oklch(0.75 0.16 24);
+}
+[data-polarity="day"][data-accent="red"] {
+  --color-accent: oklch(0.52 0.185 26);
+  --color-accent-pressed: oklch(0.46 0.185 26);
+  --color-accent-ink: oklch(0.99 0.004 26);
+  --color-accent-text: oklch(0.48 0.175 26);
+}
+
+[data-polarity="night"][data-accent="violet"] {
+  --color-accent: oklch(0.71 0.155 292);
+  --color-accent-pressed: oklch(0.64 0.155 292);
+  --color-accent-ink: oklch(0.18 0.04 292);
+  --color-accent-text: oklch(0.76 0.145 292);
+}
+[data-polarity="day"][data-accent="violet"] {
+  --color-accent: oklch(0.48 0.195 290);
+  --color-accent-pressed: oklch(0.42 0.195 290);
+  --color-accent-ink: oklch(0.99 0.004 290);
+  --color-accent-text: oklch(0.44 0.185 290);
+}
+
+[data-polarity="night"][data-accent="rose"] {
+  --color-accent: oklch(0.73 0.165 352);
+  --color-accent-pressed: oklch(0.66 0.165 352);
+  --color-accent-ink: oklch(0.18 0.04 352);
+  --color-accent-text: oklch(0.77 0.155 352);
+}
+[data-polarity="day"][data-accent="rose"] {
+  --color-accent: oklch(0.52 0.19 4);
+  --color-accent-pressed: oklch(0.46 0.19 4);
+  --color-accent-ink: oklch(0.99 0.004 4);
+  --color-accent-text: oklch(0.48 0.18 4);
+}
+
+[data-polarity="night"][data-accent="platinum"] {
+  --color-accent: oklch(0.92 0.012 248);
+  --color-accent-pressed: oklch(0.84 0.012 248);
+  --color-accent-ink: oklch(0.16 0.015 248);
+  --color-accent-text: oklch(0.94 0.01 248);
+}
+[data-polarity="day"][data-accent="platinum"] {
+  --color-accent: oklch(0.39 0.018 248);
+  --color-accent-pressed: oklch(0.32 0.018 248);
+  --color-accent-ink: oklch(0.99 0.004 248);
+  --color-accent-text: oklch(0.34 0.018 248);
+}
+
+/* ---------------- BUILT-IN WALLPAPERS (7 Gradients in OKLCH) ---------------- */
+[data-polarity="night"][data-wallpaper="dusk"] {
+  --wallpaper-stop-1: oklch(0.16 0.016 250);
+  --wallpaper-stop-2: oklch(0.22 0.028 242);
+  --wallpaper-stop-3: oklch(0.21 0.025 320);
+  --wallpaper-glow: oklch(0.45 0.09 220 / 0.20);
+}
+[data-polarity="day"][data-wallpaper="dusk"] {
+  --wallpaper-stop-1: oklch(0.94 0.012 245);
+  --wallpaper-stop-2: oklch(0.91 0.022 232);
+  --wallpaper-stop-3: oklch(0.92 0.020 330);
+  --wallpaper-glow: oklch(0.75 0.08 210 / 0.22);
+}
+
+[data-polarity="night"][data-wallpaper="aurora"] {
+  --wallpaper-stop-1: oklch(0.16 0.02 205);
+  --wallpaper-stop-2: oklch(0.24 0.055 182);
+  --wallpaper-stop-3: oklch(0.21 0.045 148);
+  --wallpaper-glow: oklch(0.55 0.12 170 / 0.20);
+}
+[data-polarity="day"][data-wallpaper="aurora"] {
+  --wallpaper-stop-1: oklch(0.93 0.018 205);
+  --wallpaper-stop-2: oklch(0.90 0.04 180);
+  --wallpaper-stop-3: oklch(0.92 0.032 150);
+  --wallpaper-glow: oklch(0.74 0.10 170 / 0.24);
+}
+
+[data-polarity="night"][data-wallpaper="ember"] {
+  --wallpaper-stop-1: oklch(0.15 0.018 45);
+  --wallpaper-stop-2: oklch(0.22 0.048 48);
+  --wallpaper-stop-3: oklch(0.18 0.035 28);
+  --wallpaper-glow: oklch(0.56 0.14 55 / 0.20);
+}
+[data-polarity="day"][data-wallpaper="ember"] {
+  --wallpaper-stop-1: oklch(0.95 0.015 72);
+  --wallpaper-stop-2: oklch(0.91 0.038 66);
+  --wallpaper-stop-3: oklch(0.93 0.028 45);
+  --wallpaper-glow: oklch(0.78 0.12 68 / 0.24);
+}
+
+[data-polarity="night"][data-wallpaper="ocean"] {
+  --wallpaper-stop-1: oklch(0.15 0.022 246);
+  --wallpaper-stop-2: oklch(0.23 0.055 228);
+  --wallpaper-stop-3: oklch(0.19 0.042 208);
+  --wallpaper-glow: oklch(0.54 0.11 215 / 0.22);
+}
+[data-polarity="day"][data-wallpaper="ocean"] {
+  --wallpaper-stop-1: oklch(0.93 0.018 242);
+  --wallpaper-stop-2: oklch(0.90 0.042 225);
+  --wallpaper-stop-3: oklch(0.92 0.035 206);
+  --wallpaper-glow: oklch(0.75 0.09 215 / 0.24);
+}
+
+[data-polarity="night"][data-wallpaper="graphite"] {
+  --wallpaper-stop-1: oklch(0.15 0.008 250);
+  --wallpaper-stop-2: oklch(0.22 0.012 245);
+  --wallpaper-stop-3: oklch(0.18 0.010 250);
+  --wallpaper-glow: oklch(0.58 0.02 245 / 0.16);
+}
+[data-polarity="day"][data-wallpaper="graphite"] {
+  --wallpaper-stop-1: oklch(0.95 0.005 245);
+  --wallpaper-stop-2: oklch(0.90 0.009 245);
+  --wallpaper-stop-3: oklch(0.93 0.007 245);
+  --wallpaper-glow: oklch(0.84 0.015 245 / 0.24);
+}
+
+[data-polarity="night"][data-wallpaper="forest"] {
+  --wallpaper-stop-1: oklch(0.15 0.022 152);
+  --wallpaper-stop-2: oklch(0.23 0.048 148);
+  --wallpaper-stop-3: oklch(0.19 0.035 128);
+  --wallpaper-glow: oklch(0.54 0.11 148 / 0.20);
+}
+[data-polarity="day"][data-wallpaper="forest"] {
+  --wallpaper-stop-1: oklch(0.94 0.016 150);
+  --wallpaper-stop-2: oklch(0.91 0.034 146);
+  --wallpaper-stop-3: oklch(0.93 0.024 128);
+  --wallpaper-glow: oklch(0.77 0.09 148 / 0.22);
+}
+
+[data-polarity="night"][data-wallpaper="sunset"] {
+  --wallpaper-stop-1: oklch(0.16 0.022 25);
+  --wallpaper-stop-2: oklch(0.22 0.052 38);
+  --wallpaper-stop-3: oklch(0.19 0.038 58);
+  --wallpaper-glow: oklch(0.56 0.13 42 / 0.20);
+}
+[data-polarity="day"][data-wallpaper="sunset"] {
+  --wallpaper-stop-1: oklch(0.95 0.016 28);
+  --wallpaper-stop-2: oklch(0.91 0.038 42);
+  --wallpaper-stop-3: oklch(0.93 0.030 62);
+  --wallpaper-glow: oklch(0.80 0.10 45 / 0.24);
+}
+
+[data-wallpaper]:not([data-wallpaper="none"]) {
+  --ad-wallpaper-gradient:
+    radial-gradient(62% 65% at 88% 12%, var(--wallpaper-glow), transparent 70%),
+    linear-gradient(135deg in oklch, var(--wallpaper-stop-1), var(--wallpaper-stop-2) 55%, var(--wallpaper-stop-3));
+}
+
+/* ---------------- CARD OPACITY & CORNER ROUNDNESS MODIFIERS ---------------- */
+[data-opacity="frosted"] {
+  --ad-card-fill: var(--color-glass);
+  --ad-card-sub-fill: var(--color-glass);
+  --ad-glass-blur: 18px;
+}
+
+[data-opacity="clear"] {
+  --ad-card-fill: var(--color-glass-clear);
+  --ad-card-sub-fill: var(--color-glass-clear);
+  --ad-glass-blur: 24px;
+}
+
+[data-radius="square"] {
+  --ad-radius-outer: 10px;
+  --ad-radius-inner: 6px;
+  --ad-radius-control: 6px;
+}
+
+[data-radius="crisp"] {
+  --ad-radius-outer: 18px;
+  --ad-radius-inner: 11px;
+  --ad-radius-control: 9px;
+}
+
+[data-radius="rounded"] {
+  --ad-radius-outer: 26px;
+  --ad-radius-inner: 16px;
+  --ad-radius-control: 12px;
+}
+
+[data-radius="round"] {
+  --ad-radius-outer: 34px;
+  --ad-radius-inner: 22px;
+  --ad-radius-control: 16px;
+}
+
+[data-scale="compact"] {
+  --ad-text-scale: 0.92;
+}
+
+[data-scale="standard"] {
+  --ad-text-scale: 1;
+}
+
+[data-scale="large"] {
+  --ad-text-scale: 1.09;
+}
