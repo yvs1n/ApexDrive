@@ -1,5 +1,4 @@
-/* Hallmark · theme: custom · idea: "The Android head-unit launcher and this product page run from the same Look token engine." · vibe: "automotive cockpit clarity on obsidian glass" */
-/* Hallmark · pre-emit critique: P5 H5 E4 S5 R4 V5 · weakest: E, strict token separation between page shell and simulated 1024x600 screen · surface: absolute */
+/* ApexDrive Unified Web Token Engine — 1:1 with colors_ad.xml, dimens_ad.xml, and Look.java */
 
 @font-face {
   font-family: "Atkinson Hyperlegible Next";
@@ -26,12 +25,11 @@
 }
 
 :root {
-  /* Fonts */
   --font-display: "Atkinson Hyperlegible Next", system-ui, sans-serif;
   --font-body: "Atkinson Hyperlegible Next", system-ui, sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, monospace;
 
-  /* Spacing rhythm (Rule 24a: all padding, margin, gap use these tokens) */
+  /* Spacing rhythm matching dimens_ad.xml */
   --space-0: 0px;
   --space-1: 4px;
   --space-2: 8px;
@@ -45,432 +43,290 @@
   --space-12: 48px;
   --space-16: 64px;
   --space-20: 80px;
-  --space-24: 96px;
-  --space-32: 128px;
 
-  /* Container & type scale */
-  --container-max: 1400px;
-  --text-hero: clamp(2.4rem, 4.4vw, 3.75rem);
-  --text-section: clamp(2.1rem, 3.2vw, 2.75rem);
-  --text-title: clamp(1.25rem, 1.7vw, 1.5rem);
-  --text-body: 1rem;
-  --text-small: 0.875rem;
-  --text-caption: 0.8125rem;
+  --container-max: 1380px;
 
-  /* Look geometry & density defaults (matching Look.java Default Night) */
-  --ad-radius-outer: 26px;
-  --ad-radius-inner: 16px;
+  /* Look radii & geometry (matching Rounded default = 28dp / 16dp / 12dp) */
+  --ad-radius-panel: 28px;
+  --ad-radius-card: 24px;
+  --ad-radius-row: 16px;
   --ad-radius-control: 12px;
   --ad-radius-pill: 999px;
-  --ad-card-opacity: 1;
-  --ad-glass-blur: 18px;
   --ad-outline-w: 1px;
+  --ad-glass-blur: 18px;
   --ad-text-scale: 1;
 
-  /* Z-index layers */
-  --z-base: 1;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 140ms;
+  --dur-med: 220ms;
+
   --z-sticky: 20;
   --z-sticky-nav: 30;
   --z-modal: 50;
 
-  /* Motion */
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur-fast: 150ms;
-  --dur-med: 240ms;
+  /* values-night/colors_ad.xml exact tokens */
+  --color-canvas: #0b0e12;
+  --color-surface-1: #161a20;
+  --color-surface-2: #1e232b;
+  --color-surface-3: #2a303a;
+  --color-surface-pressed: #313844;
+  --color-glass: rgba(20, 25, 32, 0.74);
+  --color-glass-sub: rgba(32, 38, 48, 0.74);
+  --color-glass-clear: rgba(18, 22, 29, 0.56);
+  --color-glass-sub-clear: rgba(30, 36, 46, 0.58);
 
-  /* Default Night Palette (colors_ad.xml Night in OKLCH) */
-  --color-canvas: oklch(0.16 0.014 250);
-  --color-surface-1: oklch(0.21 0.015 250);
-  --color-surface-2: oklch(0.25 0.017 250);
-  --color-surface-3: oklch(0.30 0.018 250);
-  --color-glass: oklch(0.20 0.016 250 / 0.78);
-  --color-glass-clear: oklch(0.19 0.016 250 / 0.62);
-  --color-edge: rgb(255 255 255 / 0.11);
-  --color-edge-strong: rgb(255 255 255 / 0.22);
-  --color-separator: rgb(255 255 255 / 0.09);
+  --color-edge: rgba(255, 255, 255, 0.08);
+  --color-edge-strong: rgba(255, 255, 255, 0.18);
+  --color-separator: rgba(255, 255, 255, 0.08);
 
-  --color-ink-1: oklch(0.96 0.005 240);
-  --color-ink-2: oklch(0.79 0.015 245);
-  --color-ink-3: oklch(0.67 0.016 245);
+  --color-ink-1: #f5ffffff;
+  --color-ink-1: rgba(255, 255, 255, 0.96);
+  --color-ink-2: #b4bcc7;
+  --color-ink-3: #929ba8;
 
-  --color-accent: oklch(0.77 0.125 204);
-  --color-accent-pressed: oklch(0.70 0.125 204);
-  --color-accent-ink: oklch(0.10 0.025 205);
-  --color-accent-text: oklch(0.80 0.115 204);
+  --color-accent: #45c4d8;
+  --color-accent-pressed: #36aec2;
+  --color-accent-ink: #03181c;
+  --color-accent-text: #45c4d8;
 
-  --color-ok: oklch(0.77 0.155 156);
-  --color-ok-ink: oklch(0.18 0.045 156);
-  --color-caution: oklch(0.81 0.155 82);
-  --color-caution-ink: oklch(0.20 0.05 82);
-  --color-alert: oklch(0.69 0.19 25);
-  --color-alert-ink: oklch(0.98 0.01 25);
+  --color-ok: #3dd68c;
+  --color-caution: #f5b83d;
+  --color-alert: #ff6b5e;
 
-  --color-scrim: rgb(5 7 10 / 0.72);
-  --color-shadow: 0 20px 56px rgb(0 0 0 / 0.36);
+  --color-shadow: 0 18px 48px rgba(0, 0, 0, 0.44);
+  --color-bezel: #07090c;
 
-  /* Wallpaper tokens (overridden per theme / Look wallpaper choice) */
-  --wallpaper-stop-1: oklch(0.16 0.014 250);
-  --wallpaper-stop-2: oklch(0.16 0.014 250);
-  --wallpaper-stop-3: oklch(0.16 0.014 250);
-  --wallpaper-glow: oklch(0.16 0.014 250 / 0);
+  --wallpaper-stop-1: #0b0e12;
+  --wallpaper-stop-2: #0b0e12;
+  --wallpaper-stop-3: #0b0e12;
+  --wallpaper-glow: rgba(0, 0, 0, 0);
   --ad-wallpaper-gradient: none;
 
-  /* Simulator internal computed tokens derived from surface + card opacity */
   --ad-card-fill: var(--color-surface-1);
   --ad-card-sub-fill: var(--color-surface-2);
-  --ad-card-deep-fill: var(--color-surface-3);
+
+  /* Accent swatch tokens for settings circle grid (Night defaults) */
+  --sw-style: #45c4d8;
+  --sw-teal: #45c4d8;
+  --sw-amber: #e5a93c;
+  --sw-blue: #60a5fa;
+  --sw-green: #34d399;
+  --sw-red: #f87171;
+  --sw-violet: #a78bfa;
+  --sw-rose: #f472b6;
+  --sw-platinum: #475569;
 }
 
-/* ---------------- POLARITY: DAY ---------------- */
+/* ---------------- DAY POLARITY (values/colors_ad.xml) ---------------- */
 [data-polarity="day"] {
-  --color-canvas: oklch(0.925 0.008 240);
-  --color-surface-1: oklch(0.99 0.004 240);
-  --color-surface-2: oklch(0.955 0.006 240);
-  --color-surface-3: oklch(0.905 0.008 240);
-  --color-glass: oklch(0.98 0.006 240 / 0.78);
-  --color-glass-clear: oklch(0.98 0.006 240 / 0.62);
-  --color-edge: rgb(14 17 22 / 0.11);
-  --color-edge-strong: rgb(14 17 22 / 0.24);
-  --color-separator: rgb(14 17 22 / 0.09);
+  --color-canvas: #e4e8ec;
+  --color-surface-1: #ffffff;
+  --color-surface-2: #f2f4f6;
+  --color-surface-3: #e3e7eb;
+  --color-surface-pressed: #d8dde3;
+  --color-glass: rgba(247, 248, 250, 0.80);
+  --color-glass-sub: rgba(232, 236, 241, 0.78);
+  --color-glass-clear: rgba(255, 255, 255, 0.62);
+  --color-glass-sub-clear: rgba(236, 240, 244, 0.62);
 
-  --color-ink-1: oklch(0.18 0.012 248);
-  --color-ink-2: oklch(0.39 0.016 245);
-  --color-ink-3: oklch(0.49 0.016 245);
+  --color-edge: rgba(14, 17, 22, 0.08);
+  --color-edge-strong: rgba(14, 17, 22, 0.16);
+  --color-separator: rgba(14, 17, 22, 0.08);
 
-  --color-accent: oklch(0.51 0.105 206);
-  --color-accent-pressed: oklch(0.45 0.105 206);
-  --color-accent-ink: oklch(0.99 0.004 206);
-  --color-accent-text: oklch(0.46 0.10 206);
+  --color-ink-1: #0e1116;
+  --color-ink-2: #3d4550;
+  --color-ink-3: #56606c;
 
-  --color-ok: oklch(0.49 0.13 156);
-  --color-ok-ink: oklch(0.99 0.004 156);
-  --color-caution: oklch(0.55 0.13 78);
-  --color-caution-ink: oklch(0.99 0.004 78);
-  --color-alert: oklch(0.52 0.18 27);
-  --color-alert-ink: oklch(0.99 0.004 27);
+  --color-accent: #007a8e;
+  --color-accent-pressed: #006678;
+  --color-accent-ink: #ffffff;
+  --color-accent-text: #006e80;
 
-  --color-scrim: rgb(14 17 22 / 0.45);
-  --color-shadow: 0 22px 54px rgb(14 17 22 / 0.12);
+  --color-ok: #08743f;
+  --color-caution: #8f5d00;
+  --color-alert: #c42e1c;
+
+  --color-shadow: 0 10px 30px rgba(14, 17, 22, 0.08);
+
+  --sw-style: #007a8e;
+  --sw-teal: #007a8e;
+  --sw-amber: #9a5b00;
+  --sw-blue: #1d5fd1;
+  --sw-green: #08743f;
+  --sw-red: #c42e1c;
+  --sw-violet: #6d28d9;
+  --sw-rose: #be185d;
+  --sw-platinum: #3d4550;
 }
 
-/* ---------------- LOOK STYLES (Look.java 1:1) ---------------- */
+/* ---------------- 5 STYLES (Look.java) ---------------- */
 [data-polarity="night"][data-style="oled"] {
-  --color-canvas: oklch(0.08 0.008 250);
-  --color-surface-1: oklch(0.13 0.009 250);
-  --color-surface-2: oklch(0.17 0.011 250);
-  --color-surface-3: oklch(0.22 0.013 250);
-  --color-glass: oklch(0.11 0.008 250 / 0.84);
-  --color-glass-clear: oklch(0.10 0.008 250 / 0.66);
-  --color-edge: rgb(255 255 255 / 0.14);
+  --color-canvas: #020304;
+  --color-surface-1: #0d0f13;
+  --color-surface-2: #171a20;
+  --color-surface-3: #22262e;
+  --color-edge: rgba(255, 255, 255, 0.11);
 }
 
 [data-polarity="day"][data-style="oled"] {
-  --color-canvas: oklch(0.995 0.002 240);
-  --color-surface-1: oklch(0.955 0.005 240);
-  --color-surface-2: oklch(0.915 0.006 240);
-  --color-surface-3: oklch(0.875 0.008 240);
+  --color-canvas: #ffffff;
+  --color-surface-1: #f3f5f7;
+  --color-surface-2: #e7ebef;
+  --color-surface-3: #dce1e7;
 }
 
 [data-polarity="night"][data-style="contrast"] {
-  --color-canvas: oklch(0.04 0.006 250);
-  --color-surface-1: oklch(0.13 0.008 250);
-  --color-surface-2: oklch(0.18 0.01 250);
-  --color-surface-3: oklch(0.24 0.012 250);
-  --color-ink-1: oklch(0.99 0.002 240);
-  --color-ink-2: oklch(0.88 0.01 245);
-  --color-ink-3: oklch(0.76 0.012 245);
-  --color-edge: rgb(255 255 255 / 0.34);
-  --color-edge-strong: rgb(255 255 255 / 0.62);
+  --color-canvas: #020304;
+  --color-surface-1: #0e1014;
+  --color-surface-2: #181c23;
+  --color-surface-3: #242a34;
+  --color-ink-1: #ffffff;
+  --color-ink-2: #e2e8f0;
+  --color-ink-3: #cbd5e1;
+  --color-accent: #5ce1f2;
+  --color-accent-text: #5ce1f2;
+  --color-edge: rgba(255, 255, 255, 0.34);
+  --color-edge-strong: rgba(255, 255, 255, 0.65);
   --ad-outline-w: 1.5px;
 }
 
 [data-polarity="day"][data-style="contrast"] {
-  --color-canvas: oklch(0.995 0.002 240);
-  --color-surface-1: oklch(0.96 0.004 240);
-  --color-surface-2: oklch(0.91 0.006 240);
-  --color-surface-3: oklch(0.85 0.008 240);
-  --color-ink-1: oklch(0.08 0.008 250);
-  --color-ink-2: oklch(0.24 0.012 248);
-  --color-ink-3: oklch(0.34 0.012 248);
-  --color-edge: rgb(14 17 22 / 0.36);
-  --color-edge-strong: rgb(14 17 22 / 0.70);
+  --color-canvas: #ffffff;
+  --color-surface-1: #f5f7f9;
+  --color-surface-2: #e9edf2;
+  --color-surface-3: #dbe0e7;
+  --color-ink-1: #000000;
+  --color-ink-2: #1f2937;
+  --color-ink-3: #374151;
+  --color-accent: #005a69;
+  --color-accent-text: #005a69;
+  --color-edge: rgba(14, 17, 22, 0.38);
+  --color-edge-strong: rgba(14, 17, 22, 0.72);
   --ad-outline-w: 1.5px;
 }
 
 [data-polarity="night"][data-style="warm"] {
-  --color-canvas: oklch(0.16 0.018 55);
-  --color-surface-1: oklch(0.21 0.02 55);
-  --color-surface-2: oklch(0.25 0.022 55);
-  --color-surface-3: oklch(0.30 0.024 55);
-  --color-glass: oklch(0.20 0.02 55 / 0.80);
-  --color-glass-clear: oklch(0.18 0.02 55 / 0.62);
-  --color-accent: oklch(0.78 0.145 78);
-  --color-accent-pressed: oklch(0.71 0.145 78);
-  --color-accent-ink: oklch(0.18 0.045 70);
-  --color-accent-text: oklch(0.82 0.14 78);
+  --color-canvas: #100c08;
+  --color-surface-1: #1a140f;
+  --color-surface-2: #241c15;
+  --color-surface-3: #30261d;
+  --color-accent: #e5a93c;
+  --color-accent-pressed: #cf942d;
+  --color-accent-ink: #1a1102;
+  --color-accent-text: #e5a93c;
+  --sw-style: #e5a93c;
 }
 
 [data-polarity="day"][data-style="warm"] {
-  --color-canvas: oklch(0.92 0.018 75);
-  --color-surface-1: oklch(0.975 0.01 75);
-  --color-surface-2: oklch(0.935 0.015 75);
-  --color-surface-3: oklch(0.885 0.018 75);
-  --color-glass: oklch(0.96 0.012 75 / 0.80);
-  --color-glass-clear: oklch(0.96 0.012 75 / 0.64);
-  --color-accent: oklch(0.54 0.135 65);
-  --color-accent-pressed: oklch(0.47 0.135 65);
-  --color-accent-ink: oklch(0.99 0.004 75);
-  --color-accent-text: oklch(0.48 0.13 65);
+  --color-canvas: #efe7dc;
+  --color-surface-1: #fdfaf5;
+  --color-surface-2: #f4ece0;
+  --color-surface-3: #e7ddd0;
+  --color-accent: #9a5b00;
+  --color-accent-pressed: #814b00;
+  --color-accent-ink: #ffffff;
+  --color-accent-text: #9a5b00;
+  --sw-style: #9a5b00;
 }
 
-/* ---------------- ACCENT OVERRIDES (Look.java 9 accents) ---------------- */
-[data-polarity="night"][data-accent="teal"] {
-  --color-accent: oklch(0.77 0.125 204);
-  --color-accent-pressed: oklch(0.70 0.125 204);
-  --color-accent-ink: oklch(0.10 0.025 205);
-  --color-accent-text: oklch(0.80 0.115 204);
-}
-[data-polarity="day"][data-accent="teal"] {
-  --color-accent: oklch(0.51 0.105 206);
-  --color-accent-pressed: oklch(0.44 0.105 206);
-  --color-accent-ink: oklch(0.99 0.004 206);
-  --color-accent-text: oklch(0.46 0.10 206);
-}
+/* ---------------- 9 ACCENTS (Look.java) ---------------- */
+[data-polarity="night"][data-accent="teal"] { --color-accent: #45c4d8; --color-accent-pressed: #36aec2; --color-accent-ink: #03181c; --color-accent-text: #45c4d8; }
+[data-polarity="day"][data-accent="teal"] { --color-accent: #007a8e; --color-accent-pressed: #006678; --color-accent-ink: #ffffff; --color-accent-text: #006e80; }
 
-[data-polarity="night"][data-accent="amber"] {
-  --color-accent: oklch(0.78 0.145 78);
-  --color-accent-pressed: oklch(0.71 0.145 78);
-  --color-accent-ink: oklch(0.18 0.045 70);
-  --color-accent-text: oklch(0.82 0.14 78);
-}
-[data-polarity="day"][data-accent="amber"] {
-  --color-accent: oklch(0.54 0.135 65);
-  --color-accent-pressed: oklch(0.47 0.135 65);
-  --color-accent-ink: oklch(0.99 0.004 75);
-  --color-accent-text: oklch(0.48 0.13 65);
-}
+[data-polarity="night"][data-accent="amber"] { --color-accent: #e5a93c; --color-accent-pressed: #cf942d; --color-accent-ink: #1a1102; --color-accent-text: #e5a93c; }
+[data-polarity="day"][data-accent="amber"] { --color-accent: #9a5b00; --color-accent-pressed: #814b00; --color-accent-ink: #ffffff; --color-accent-text: #9a5b00; }
 
-[data-polarity="night"][data-accent="blue"] {
-  --color-accent: oklch(0.73 0.145 255);
-  --color-accent-pressed: oklch(0.66 0.145 255);
-  --color-accent-ink: oklch(0.16 0.04 255);
-  --color-accent-text: oklch(0.77 0.14 255);
-}
-[data-polarity="day"][data-accent="blue"] {
-  --color-accent: oklch(0.50 0.175 262);
-  --color-accent-pressed: oklch(0.44 0.175 262);
-  --color-accent-ink: oklch(0.99 0.004 262);
-  --color-accent-text: oklch(0.46 0.165 262);
-}
+[data-polarity="night"][data-accent="blue"] { --color-accent: #60a5fa; --color-accent-pressed: #4990ea; --color-accent-ink: #06182c; --color-accent-text: #60a5fa; }
+[data-polarity="day"][data-accent="blue"] { --color-accent: #1d5fd1; --color-accent-pressed: #164db0; --color-accent-ink: #ffffff; --color-accent-text: #1d5fd1; }
 
-[data-polarity="night"][data-accent="green"] {
-  --color-accent: oklch(0.77 0.155 156);
-  --color-accent-pressed: oklch(0.70 0.155 156);
-  --color-accent-ink: oklch(0.17 0.045 156);
-  --color-accent-text: oklch(0.80 0.145 156);
-}
-[data-polarity="day"][data-accent="green"] {
-  --color-accent: oklch(0.49 0.13 156);
-  --color-accent-pressed: oklch(0.43 0.13 156);
-  --color-accent-ink: oklch(0.99 0.004 156);
-  --color-accent-text: oklch(0.45 0.125 156);
-}
+[data-polarity="night"][data-accent="green"] { --color-accent: #34d399; --color-accent-pressed: #22b882; --color-accent-ink: #032015; --color-accent-text: #34d399; }
+[data-polarity="day"][data-accent="green"] { --color-accent: #08743f; --color-accent-pressed: #065d32; --color-accent-ink: #ffffff; --color-accent-text: #08743f; }
 
-[data-polarity="night"][data-accent="red"] {
-  --color-accent: oklch(0.71 0.17 24);
-  --color-accent-pressed: oklch(0.64 0.17 24);
-  --color-accent-ink: oklch(0.18 0.04 24);
-  --color-accent-text: oklch(0.75 0.16 24);
-}
-[data-polarity="day"][data-accent="red"] {
-  --color-accent: oklch(0.52 0.185 26);
-  --color-accent-pressed: oklch(0.46 0.185 26);
-  --color-accent-ink: oklch(0.99 0.004 26);
-  --color-accent-text: oklch(0.48 0.175 26);
-}
+[data-polarity="night"][data-accent="red"] { --color-accent: #f87171; --color-accent-pressed: #e25959; --color-accent-ink: #2c0707; --color-accent-text: #f87171; }
+[data-polarity="day"][data-accent="red"] { --color-accent: #c42e1c; --color-accent-pressed: #a42415; --color-accent-ink: #ffffff; --color-accent-text: #c42e1c; }
 
-[data-polarity="night"][data-accent="violet"] {
-  --color-accent: oklch(0.71 0.155 292);
-  --color-accent-pressed: oklch(0.64 0.155 292);
-  --color-accent-ink: oklch(0.18 0.04 292);
-  --color-accent-text: oklch(0.76 0.145 292);
-}
-[data-polarity="day"][data-accent="violet"] {
-  --color-accent: oklch(0.48 0.195 290);
-  --color-accent-pressed: oklch(0.42 0.195 290);
-  --color-accent-ink: oklch(0.99 0.004 290);
-  --color-accent-text: oklch(0.44 0.185 290);
-}
+[data-polarity="night"][data-accent="violet"] { --color-accent: #a78bfa; --color-accent-pressed: #9271ec; --color-accent-ink: #180d36; --color-accent-text: #a78bfa; }
+[data-polarity="day"][data-accent="violet"] { --color-accent: #6d28d9; --color-accent-pressed: #5a1eb8; --color-accent-ink: #ffffff; --color-accent-text: #6d28d9; }
 
-[data-polarity="night"][data-accent="rose"] {
-  --color-accent: oklch(0.73 0.165 352);
-  --color-accent-pressed: oklch(0.66 0.165 352);
-  --color-accent-ink: oklch(0.18 0.04 352);
-  --color-accent-text: oklch(0.77 0.155 352);
-}
-[data-polarity="day"][data-accent="rose"] {
-  --color-accent: oklch(0.52 0.19 4);
-  --color-accent-pressed: oklch(0.46 0.19 4);
-  --color-accent-ink: oklch(0.99 0.004 4);
-  --color-accent-text: oklch(0.48 0.18 4);
-}
+[data-polarity="night"][data-accent="rose"] { --color-accent: #f472b6; --color-accent-pressed: #e15a9f; --color-accent-ink: #2d071b; --color-accent-text: #f472b6; }
+[data-polarity="day"][data-accent="rose"] { --color-accent: #be185d; --color-accent-pressed: #9e124c; --color-accent-ink: #ffffff; --color-accent-text: #be185d; }
 
-[data-polarity="night"][data-accent="platinum"] {
-  --color-accent: oklch(0.92 0.012 248);
-  --color-accent-pressed: oklch(0.84 0.012 248);
-  --color-accent-ink: oklch(0.16 0.015 248);
-  --color-accent-text: oklch(0.94 0.01 248);
-}
-[data-polarity="day"][data-accent="platinum"] {
-  --color-accent: oklch(0.39 0.018 248);
-  --color-accent-pressed: oklch(0.32 0.018 248);
-  --color-accent-ink: oklch(0.99 0.004 248);
-  --color-accent-text: oklch(0.34 0.018 248);
-}
+[data-polarity="night"][data-accent="platinum"] { --color-accent: #e2e8f0; --color-accent-pressed: #cbd5e1; --color-accent-ink: #0e1116; --color-accent-text: #e2e8f0; }
+[data-polarity="day"][data-accent="platinum"] { --color-accent: #3d4550; --color-accent-pressed: #2b323b; --color-accent-ink: #ffffff; --color-accent-text: #3d4550; }
 
-/* ---------------- BUILT-IN WALLPAPERS (7 Gradients in OKLCH) ---------------- */
-[data-polarity="night"][data-wallpaper="dusk"] {
-  --wallpaper-stop-1: oklch(0.16 0.016 250);
-  --wallpaper-stop-2: oklch(0.22 0.028 242);
-  --wallpaper-stop-3: oklch(0.21 0.025 320);
-  --wallpaper-glow: oklch(0.45 0.09 220 / 0.20);
-}
-[data-polarity="day"][data-wallpaper="dusk"] {
-  --wallpaper-stop-1: oklch(0.94 0.012 245);
-  --wallpaper-stop-2: oklch(0.91 0.022 232);
-  --wallpaper-stop-3: oklch(0.92 0.020 330);
-  --wallpaper-glow: oklch(0.75 0.08 210 / 0.22);
-}
+/* ---------------- 7 WALLPAPERS (Exact hex stops from Look.java!) ---------------- */
+[data-polarity="night"][data-wallpaper="dusk"] { --wallpaper-stop-1: #0b1026; --wallpaper-stop-2: #261a45; --wallpaper-stop-3: #40214c; --wallpaper-glow: rgba(64, 33, 76, 0.42); }
+[data-polarity="day"][data-wallpaper="dusk"] { --wallpaper-stop-1: #d4dcf5; --wallpaper-stop-2: #dccdee; --wallpaper-stop-3: #ebd3e2; --wallpaper-glow: rgba(255, 255, 255, 0.60); }
 
-[data-polarity="night"][data-wallpaper="aurora"] {
-  --wallpaper-stop-1: oklch(0.16 0.02 205);
-  --wallpaper-stop-2: oklch(0.24 0.055 182);
-  --wallpaper-stop-3: oklch(0.21 0.045 148);
-  --wallpaper-glow: oklch(0.55 0.12 170 / 0.20);
-}
-[data-polarity="day"][data-wallpaper="aurora"] {
-  --wallpaper-stop-1: oklch(0.93 0.018 205);
-  --wallpaper-stop-2: oklch(0.90 0.04 180);
-  --wallpaper-stop-3: oklch(0.92 0.032 150);
-  --wallpaper-glow: oklch(0.74 0.10 170 / 0.24);
-}
+[data-polarity="night"][data-wallpaper="aurora"] { --wallpaper-stop-1: #03141a; --wallpaper-stop-2: #06323a; --wallpaper-stop-3: #0e4a3d; --wallpaper-glow: rgba(14, 74, 61, 0.42); }
+[data-polarity="day"][data-wallpaper="aurora"] { --wallpaper-stop-1: #c9eae4; --wallpaper-stop-2: #d0ebdc; --wallpaper-stop-3: #ddedcf; --wallpaper-glow: rgba(255, 255, 255, 0.60); }
 
-[data-polarity="night"][data-wallpaper="ember"] {
-  --wallpaper-stop-1: oklch(0.15 0.018 45);
-  --wallpaper-stop-2: oklch(0.22 0.048 48);
-  --wallpaper-stop-3: oklch(0.18 0.035 28);
-  --wallpaper-glow: oklch(0.56 0.14 55 / 0.20);
-}
-[data-polarity="day"][data-wallpaper="ember"] {
-  --wallpaper-stop-1: oklch(0.95 0.015 72);
-  --wallpaper-stop-2: oklch(0.91 0.038 66);
-  --wallpaper-stop-3: oklch(0.93 0.028 45);
-  --wallpaper-glow: oklch(0.78 0.12 68 / 0.24);
-}
+[data-polarity="night"][data-wallpaper="ember"] { --wallpaper-stop-1: #120806; --wallpaper-stop-2: #34130c; --wallpaper-stop-3: #52210f; --wallpaper-glow: rgba(82, 33, 15, 0.42); }
+[data-polarity="day"][data-wallpaper="ember"] { --wallpaper-stop-1: #f8dfcf; --wallpaper-stop-2: #f3cfba; --wallpaper-stop-3: #ebc2a8; --wallpaper-glow: rgba(255, 255, 255, 0.60); }
 
-[data-polarity="night"][data-wallpaper="ocean"] {
-  --wallpaper-stop-1: oklch(0.15 0.022 246);
-  --wallpaper-stop-2: oklch(0.23 0.055 228);
-  --wallpaper-stop-3: oklch(0.19 0.042 208);
-  --wallpaper-glow: oklch(0.54 0.11 215 / 0.22);
-}
-[data-polarity="day"][data-wallpaper="ocean"] {
-  --wallpaper-stop-1: oklch(0.93 0.018 242);
-  --wallpaper-stop-2: oklch(0.90 0.042 225);
-  --wallpaper-stop-3: oklch(0.92 0.035 206);
-  --wallpaper-glow: oklch(0.75 0.09 215 / 0.24);
-}
+[data-polarity="night"][data-wallpaper="ocean"] { --wallpaper-stop-1: #04101c; --wallpaper-stop-2: #0a2742; --wallpaper-stop-3: #0f3c64; --wallpaper-glow: rgba(15, 60, 100, 0.42); }
+[data-polarity="day"][data-wallpaper="ocean"] { --wallpaper-stop-1: #cfe0f3; --wallpaper-stop-2: #c3d7ee; --wallpaper-stop-3: #b6cdea; --wallpaper-glow: rgba(255, 255, 255, 0.60); }
 
-[data-polarity="night"][data-wallpaper="graphite"] {
-  --wallpaper-stop-1: oklch(0.15 0.008 250);
-  --wallpaper-stop-2: oklch(0.22 0.012 245);
-  --wallpaper-stop-3: oklch(0.18 0.010 250);
-  --wallpaper-glow: oklch(0.58 0.02 245 / 0.16);
-}
-[data-polarity="day"][data-wallpaper="graphite"] {
-  --wallpaper-stop-1: oklch(0.95 0.005 245);
-  --wallpaper-stop-2: oklch(0.90 0.009 245);
-  --wallpaper-stop-3: oklch(0.93 0.007 245);
-  --wallpaper-glow: oklch(0.84 0.015 245 / 0.24);
-}
+[data-polarity="night"][data-wallpaper="graphite"] { --wallpaper-stop-1: #0e0f12; --wallpaper-stop-2: #1c1f25; --wallpaper-stop-3: #2a2e36; --wallpaper-glow: rgba(42, 46, 54, 0.42); }
+[data-polarity="day"][data-wallpaper="graphite"] { --wallpaper-stop-1: #e4e7ea; --wallpaper-stop-2: #d3d7dc; --wallpaper-stop-3: #c2c8d0; --wallpaper-glow: rgba(255, 255, 255, 0.60); }
 
-[data-polarity="night"][data-wallpaper="forest"] {
-  --wallpaper-stop-1: oklch(0.15 0.022 152);
-  --wallpaper-stop-2: oklch(0.23 0.048 148);
-  --wallpaper-stop-3: oklch(0.19 0.035 128);
-  --wallpaper-glow: oklch(0.54 0.11 148 / 0.20);
-}
-[data-polarity="day"][data-wallpaper="forest"] {
-  --wallpaper-stop-1: oklch(0.94 0.016 150);
-  --wallpaper-stop-2: oklch(0.91 0.034 146);
-  --wallpaper-stop-3: oklch(0.93 0.024 128);
-  --wallpaper-glow: oklch(0.77 0.09 148 / 0.22);
-}
+[data-polarity="night"][data-wallpaper="forest"] { --wallpaper-stop-1: #060e08; --wallpaper-stop-2: #102414; --wallpaper-stop-3: #1a361e; --wallpaper-glow: rgba(26, 54, 30, 0.42); }
+[data-polarity="day"][data-wallpaper="forest"] { --wallpaper-stop-1: #d9e8d2; --wallpaper-stop-2: #cadfc0; --wallpaper-stop-3: #bad5ae; --wallpaper-glow: rgba(255, 255, 255, 0.60); }
 
-[data-polarity="night"][data-wallpaper="sunset"] {
-  --wallpaper-stop-1: oklch(0.16 0.022 25);
-  --wallpaper-stop-2: oklch(0.22 0.052 38);
-  --wallpaper-stop-3: oklch(0.19 0.038 58);
-  --wallpaper-glow: oklch(0.56 0.13 42 / 0.20);
-}
-[data-polarity="day"][data-wallpaper="sunset"] {
-  --wallpaper-stop-1: oklch(0.95 0.016 28);
-  --wallpaper-stop-2: oklch(0.91 0.038 42);
-  --wallpaper-stop-3: oklch(0.93 0.030 62);
-  --wallpaper-glow: oklch(0.80 0.10 45 / 0.24);
+[data-polarity="night"][data-wallpaper="sunset"] { --wallpaper-stop-1: #140a1a; --wallpaper-stop-2: #371330; --wallpaper-stop-3: #5e2626; --wallpaper-glow: rgba(94, 38, 38, 0.42); }
+[data-polarity="day"][data-wallpaper="sunset"] { --wallpaper-stop-1: #f9dfd2; --wallpaper-stop-2: #f2ccd4; --wallpaper-stop-3: #e6c7e6; --wallpaper-glow: rgba(255, 255, 255, 0.60); }
+
+[data-wallpaper="none"] {
+  --ad-wallpaper-gradient: none;
 }
 
 [data-wallpaper]:not([data-wallpaper="none"]) {
   --ad-wallpaper-gradient:
-    radial-gradient(62% 65% at 88% 12%, var(--wallpaper-glow), transparent 70%),
-    linear-gradient(135deg in oklch, var(--wallpaper-stop-1), var(--wallpaper-stop-2) 55%, var(--wallpaper-stop-3));
+    radial-gradient(58% 60% at 88% 8%, var(--wallpaper-glow), transparent 72%),
+    linear-gradient(135deg, var(--wallpaper-stop-1) 0%, var(--wallpaper-stop-2) 52%, var(--wallpaper-stop-3) 100%);
 }
 
-/* ---------------- CARD OPACITY & CORNER ROUNDNESS MODIFIERS ---------------- */
+/* ---------------- CARD OPACITY & CORNER RADII (Look.java) ---------------- */
 [data-opacity="frosted"] {
   --ad-card-fill: var(--color-glass);
-  --ad-card-sub-fill: var(--color-glass);
-  --ad-glass-blur: 18px;
+  --ad-card-sub-fill: var(--color-glass-sub);
+  --ad-glass-blur: 20px;
 }
 
 [data-opacity="clear"] {
   --ad-card-fill: var(--color-glass-clear);
-  --ad-card-sub-fill: var(--color-glass-clear);
+  --ad-card-sub-fill: var(--color-glass-sub-clear);
   --ad-glass-blur: 24px;
 }
 
 [data-radius="square"] {
-  --ad-radius-outer: 10px;
-  --ad-radius-inner: 6px;
+  --ad-radius-panel: 12px;
+  --ad-radius-card: 10px;
+  --ad-radius-row: 8px;
   --ad-radius-control: 6px;
 }
 
 [data-radius="crisp"] {
-  --ad-radius-outer: 18px;
-  --ad-radius-inner: 11px;
+  --ad-radius-panel: 20px;
+  --ad-radius-card: 18px;
+  --ad-radius-row: 12px;
   --ad-radius-control: 9px;
 }
 
 [data-radius="rounded"] {
-  --ad-radius-outer: 26px;
-  --ad-radius-inner: 16px;
+  --ad-radius-panel: 28px;
+  --ad-radius-card: 24px;
+  --ad-radius-row: 16px;
   --ad-radius-control: 12px;
 }
 
 [data-radius="round"] {
-  --ad-radius-outer: 34px;
-  --ad-radius-inner: 22px;
+  --ad-radius-panel: 36px;
+  --ad-radius-card: 30px;
+  --ad-radius-row: 20px;
   --ad-radius-control: 16px;
 }
 
-[data-scale="compact"] {
-  --ad-text-scale: 0.92;
-}
-
-[data-scale="standard"] {
-  --ad-text-scale: 1;
-}
-
-[data-scale="large"] {
-  --ad-text-scale: 1.09;
-}
+[data-scale="compact"] { --ad-text-scale: 0.92; }
+[data-scale="standard"] { --ad-text-scale: 1; }
+[data-scale="large"] { --ad-text-scale: 1.08; }
