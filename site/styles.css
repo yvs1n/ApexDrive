@@ -1042,9 +1042,8 @@ img {
 }
 
 .telemetry-control input[type="range"] {
-  flex: 1 1 110px;
-  min-width: 0;
-  width: 100%;
+  flex: 1 1 80px;
+  min-width: 60px;
   accent-color: var(--color-accent);
   min-height: 32px;
 }
