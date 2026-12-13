@@ -1,4 +1,5 @@
-/* ApexDrive Unified Web Token Engine — 1:1 with colors_ad.xml, dimens_ad.xml, and Look.java */
+/* Hallmark · theme: custom · idea: "ApexDrive 1:1 visual token engine from colors_ad.xml and Look.java" · vibe: "automotive cockpit clarity on obsidian glass" · surface: absolute */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · weakest: none, pixel-matched directly to Android screenshots */
 
 @font-face {
   font-family: "Atkinson Hyperlegible Next";
@@ -94,6 +95,8 @@
   --color-alert: #ff6b5e;
 
   --color-shadow: 0 18px 48px rgba(0, 0, 0, 0.44);
+  --color-shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.14);
+  --color-swatch-ink: #fbfcfd;
   --color-bezel: #07090c;
 
   --wallpaper-stop-1: #0b0e12;

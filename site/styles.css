@@ -1,3 +1,4 @@
+/* Hallmark · theme: custom · idea: "ApexDrive 1:1 Android UI stylesheet" · vibe: "floating capsules and concentric controls" */
 /* ApexDrive Unified Stylesheet — Built 1:1 from colors_ad.xml, dimens_ad.xml & Android UI Layouts */
 
 *,
@@ -864,7 +865,7 @@ img {
 .seg-item.is-active {
   background-color: var(--ad-card-fill);
   color: var(--color-ink-1);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+  box-shadow: var(--color-shadow-sm);
 }
 
 /* APPS PANEL (1:1 apps-day.png) */
@@ -961,7 +962,7 @@ img {
   padding: var(--space-0);
   display: grid;
   place-items: center;
-  color: #ffffff;
+  color: var(--color-swatch-ink);
 }
 
 .accent-dot-btn.is-active {
