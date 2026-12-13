@@ -154,7 +154,24 @@
     if ($("look-style-note")) $("look-style-note").textContent = STYLE_NOTES[l.style] || "";
     if ($("look-accent-note")) $("look-accent-note").textContent = ACCENT_NOTES[l.accent] || "";
 
+    syncBrowserChrome();
     if (state.tab === "settings") renderSettingsPanel();
+  }
+
+  function syncBrowserChrome() {
+    const cs = getComputedStyle(root);
+    const bg = (cs.getPropertyValue("--color-canvas") || "#0b0e12").trim();
+    const accent = (cs.getPropertyValue("--color-accent") || "#45c4d8").trim();
+    const stroke = state.look.polarity === "day" ? "#0e1116" : "#ffffff";
+
+    const meta = $("meta-theme-color");
+    if (meta) meta.content = bg;
+
+    const fav = $("dynamic-favicon");
+    if (fav) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108"><rect x="2" y="2" width="104" height="104" rx="26" fill="${bg}"/><rect x="2.5" y="2.5" width="103" height="103" rx="25.5" fill="none" stroke="${stroke}" stroke-opacity="0.16" stroke-width="2"/><path d="M33,76 L54,30 L75,76 L60.5,76 L54,60 L47.5,76 Z" fill="${accent}"/></svg>`;
+      fav.href = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+    }
   }
 
   function renderClock() {
@@ -197,7 +214,7 @@
     const track = TRACKS[state.trackIdx];
     const playGlyph = state.playing
       ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>`
-      : `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>`;
+      : `<svg class="play-icon-shift" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>`;
 
     const homeTitle = state.source === "radio"
       ? `FM ${RADIO_STATIONS[state.radioIdx]} MHz`
