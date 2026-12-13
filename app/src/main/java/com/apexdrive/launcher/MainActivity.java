@@ -2,7 +2,6 @@ package com.apexdrive.launcher;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
-import android.app.ActivityManager;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.content.BroadcastReceiver;
@@ -22,7 +21,6 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
-import android.os.IBinder;
 import android.os.Looper;
 import android.provider.Settings;
 import android.text.Editable;
@@ -62,6 +60,8 @@ import com.apexdrive.launcher.services.TwCarData;
 import com.apexdrive.launcher.services.GpsTelemetryManager;
 import com.apexdrive.launcher.services.MediaStateHolder;
 import com.apexdrive.launcher.services.MediaSyncService;
+import com.apexdrive.launcher.services.NotificationAccess;
+import com.apexdrive.launcher.utils.GeoFormat;
 import com.apexdrive.launcher.utils.Notifier;
 import com.apexdrive.launcher.utils.HeadUnitReport;
 import com.apexdrive.launcher.utils.PreferenceHelper;
@@ -72,11 +72,8 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
-import java.util.HashSet;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -97,9 +94,6 @@ public class MainActivity extends AppCompatActivity {
     private AppsGridAdapter appsAdapter;
 
     private FrameLayout viewContainer;
-    private View btnHeaderRecents;
-    private ImageView ivHeaderRecentsIcon;
-    private TextView tvHeaderRecentsText;
     private TextView tvClock, tvHeaderBluetooth, tvWeatherText, tvWeatherIcon;
     private View pillHeaderWeather;
     private ImageView ivHeaderBtIcon;
@@ -129,7 +123,6 @@ public class MainActivity extends AppCompatActivity {
 
     private Notifier notifier;
     private final Handler clockHandler = new Handler(Looper.getMainLooper());
-    private BroadcastReceiver mediaReceiver;
 
     private BroadcastReceiver dialogBtReceiver;
     private final Handler dialogPollHandler = new Handler(Looper.getMainLooper());
@@ -148,6 +141,7 @@ public class MainActivity extends AppCompatActivity {
 
         setContentView(R.layout.activity_main);
         notifier = new Notifier(this);
+        notifier.setSkin(skin);
         initViews();
         applyLook(false);
         initNavigation();
@@ -158,11 +152,16 @@ public class MainActivity extends AppCompatActivity {
         initCarThermometer();
         initMediaReceiver();
 
-        showView(viewDash, railBtnDash);
         android.content.SharedPreferences display = getSharedPreferences("ad_display", MODE_PRIVATE);
+        int restoreTab = display.getInt("reopen_tab", -1);
         if (display.getBoolean("reopen_settings", false)) {
-            display.edit().remove("reopen_settings").apply();
-            showView(screen(SCREEN_SETUP), railBtnSetup);
+            restoreTab = SCREEN_SETUP;
+        }
+        display.edit().remove("reopen_settings").remove("reopen_tab").apply();
+        if (restoreTab >= SCREEN_DASH && restoreTab <= SCREEN_SETUP && restoreTab != SCREEN_DASH) {
+            showView(screen(restoreTab), railButtonFor(restoreTab));
+        } else {
+            showView(viewDash, railBtnDash);
         }
         buildRemainingScreensWhenIdle();
     }
@@ -205,12 +204,6 @@ public class MainActivity extends AppCompatActivity {
 
     private void initViews() {
         viewContainer = findViewById(R.id.viewContainer);
-        btnHeaderRecents = findViewById(R.id.btnHeaderRecents);
-        ivHeaderRecentsIcon = findViewById(R.id.ivHeaderRecentsIcon);
-        tvHeaderRecentsText = findViewById(R.id.tvHeaderRecentsText);
-        if (btnHeaderRecents != null) {
-            btnHeaderRecents.setOnClickListener(v -> showActiveAppsSwitcherDialog());
-        }
 
         tvClock = findViewById(R.id.tvClock);
         tvHeaderBluetooth = findViewById(R.id.tvHeaderBluetooth);
@@ -249,8 +242,7 @@ public class MainActivity extends AppCompatActivity {
 
         if (pillHeaderBluetooth != null) {
             pillHeaderBluetooth.setOnClickListener(v -> {
-                boolean isBtActive = isCarPlayConnected || (btWatcher != null && (btWatcher.getConnectedDevice() != null || btWatcher.isAudioA2dpActive() || btWatcher.checkVendorBtConnected()));
-                if (isBtActive) {
+                if (isPhoneLinkActive()) {
                     launchCarPlay();
                 } else {
                     showDeviceSelectorDialog(false);
@@ -263,240 +255,8 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private void showActiveAppsSwitcherDialog() {
-        if (isFinishing()) return;
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        View dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_task_switcher, null);
-        builder.setView(dialogView);
-        AlertDialog dialog = builder.create();
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-            dialog.getWindow().setDimAmount(0.5f);
-        }
-
-        TextView tvRecentsBadge = dialogView.findViewById(R.id.tvRecentsBadge);
-        TextView tvNoRecentTasks = dialogView.findViewById(R.id.tvNoRecentTasks);
-        LinearLayout llTasksList = dialogView.findViewById(R.id.llTasksList);
-        Button btnCloseAllTasks = dialogView.findViewById(R.id.btnCloseAllTasks);
-        Button btnSystemRecents = dialogView.findViewById(R.id.btnSystemRecents);
-        View btnDismissSwitcher = dialogView.findViewById(R.id.btnDismissSwitcher);
-
-        ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
-        PackageManager pm = getPackageManager();
-
-        // 1. Collect currently running background processes
-        Set<String> runningPackages = new HashSet<>();
-        if (am != null) {
-            try {
-                List<ActivityManager.RunningAppProcessInfo> runningProcesses = am.getRunningAppProcesses();
-                if (runningProcesses != null) {
-                    for (ActivityManager.RunningAppProcessInfo proc : runningProcesses) {
-                        if (proc.pkgList != null) {
-                            for (String pkg : proc.pkgList) {
-                                if (!isSystemOrSelfPackage(pkg)) {
-                                    runningPackages.add(pkg);
-                                }
-                            }
-                        }
-                    }
-                }
-            } catch (Exception ignored) {}
-        }
-
-        // 2. Merge with recent apps saved by launcher
-        List<String> storedRecents = prefHelper.getRecentApps();
-        LinkedHashSet<String> combinedPackages = new LinkedHashSet<>();
-        for (String pkg : runningPackages) {
-            combinedPackages.add(pkg);
-        }
-        for (String pkg : storedRecents) {
-            if (!isSystemOrSelfPackage(pkg)) {
-                combinedPackages.add(pkg);
-            }
-        }
-
-        List<String> taskList = new ArrayList<>(combinedPackages);
-        if (taskList.size() > 12) {
-            taskList = taskList.subList(0, 12);
-        }
-
-        llTasksList.removeAllViews();
-        int activeCount = 0;
-
-        for (String pkg : taskList) {
-            try {
-                ApplicationInfo appInfo = pm.getApplicationInfo(pkg, 0);
-                CharSequence label = pm.getApplicationLabel(appInfo);
-                android.graphics.drawable.Drawable icon = pm.getApplicationIcon(appInfo);
-
-                boolean isRunning = runningPackages.contains(pkg);
-                if (isRunning) activeCount++;
-
-                View cardView = LayoutInflater.from(this).inflate(R.layout.item_task_card, llTasksList, false);
-                ImageView ivIcon = cardView.findViewById(R.id.ivTaskIcon);
-                TextView tvName = cardView.findViewById(R.id.tvTaskName);
-                TextView tvStatus = cardView.findViewById(R.id.tvTaskStatus);
-                Button btnSwitch = cardView.findViewById(R.id.btnSwitchTask);
-                Button btnClose = cardView.findViewById(R.id.btnCloseTask);
-
-                if (ivIcon != null) ivIcon.setImageDrawable(icon);
-                if (tvName != null) tvName.setText(label);
-                if (tvStatus != null) {
-                    if (isRunning) {
-                        tvStatus.setText("Running");
-                    } else {
-                        tvStatus.setText("Recent");
-                    }
-                }
-
-                if (btnSwitch != null) {
-                    btnSwitch.setOnClickListener(v -> {
-                        dialog.dismiss();
-                        recordRecentApp(pkg);
-                        launchAppPackage(pkg);
-                    });
-                }
-
-                if (btnClose != null) {
-                    btnClose.setOnClickListener(v -> {
-                        if (am != null) {
-                            try {
-                                am.killBackgroundProcesses(pkg);
-                            } catch (Exception ignored) {}
-                        }
-                        try {
-                            Runtime.getRuntime().exec("am force-stop " + pkg);
-                        } catch (Exception ignored) {}
-                        try {
-                            sendBroadcast(new Intent("com.microntek.kill").putExtra("pkg", pkg));
-                        } catch (Exception ignored) {}
-                        prefHelper.removeRecentApp(pkg);
-                        llTasksList.removeView(cardView);
-                        if (llTasksList.getChildCount() == 0) {
-                            if (tvNoRecentTasks != null) tvNoRecentTasks.setVisibility(View.VISIBLE);
-                            if (tvRecentsBadge != null) tvRecentsBadge.setText("");
-                            if (btnCloseAllTasks != null) btnCloseAllTasks.setEnabled(false);
-                        } else {
-                            if (tvRecentsBadge != null) {
-                                tvRecentsBadge.setText(llTasksList.getChildCount() + " recent");
-                            }
-                        }
-                    });
-                }
-
-                llTasksList.addView(cardView);
-            } catch (PackageManager.NameNotFoundException ignored) {
-                prefHelper.removeRecentApp(pkg);
-            }
-        }
-
-        if (llTasksList.getChildCount() == 0) {
-            if (tvNoRecentTasks != null) tvNoRecentTasks.setVisibility(View.VISIBLE);
-            if (tvRecentsBadge != null) tvRecentsBadge.setText("");
-            if (btnCloseAllTasks != null) btnCloseAllTasks.setEnabled(false);
-        } else {
-            if (tvNoRecentTasks != null) tvNoRecentTasks.setVisibility(View.GONE);
-            if (tvRecentsBadge != null) {
-                tvRecentsBadge.setText(activeCount > 0 ? activeCount + " running" : llTasksList.getChildCount() + " recent");
-            }
-            if (btnCloseAllTasks != null) {
-                btnCloseAllTasks.setEnabled(true);
-                final List<String> finalTaskList = new ArrayList<>(taskList);
-                btnCloseAllTasks.setOnClickListener(v -> {
-                    if (am != null) {
-                        for (String p : finalTaskList) {
-                            try {
-                                am.killBackgroundProcesses(p);
-                            } catch (Exception ignored) {}
-                            try {
-                                Runtime.getRuntime().exec("am force-stop " + p);
-                            } catch (Exception ignored) {}
-                        }
-                    }
-                    prefHelper.clearRecentApps();
-                    llTasksList.removeAllViews();
-                    if (tvNoRecentTasks != null) tvNoRecentTasks.setVisibility(View.VISIBLE);
-                    if (tvRecentsBadge != null) tvRecentsBadge.setText("");
-                    btnCloseAllTasks.setEnabled(false);
-                    notifier.show(Notifier.Kind.OK, "Background apps closed");
-                });
-            }
-        }
-
-        if (btnSystemRecents != null) {
-            btnSystemRecents.setOnClickListener(v -> {
-                dialog.dismiss();
-                triggerSystemRecents();
-            });
-        }
-
-        if (btnDismissSwitcher != null) {
-            btnDismissSwitcher.setOnClickListener(v -> dialog.dismiss());
-        }
-
-        dialog.show();
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-            int width = (int) (getResources().getDisplayMetrics().widthPixels * 0.75);
-            dialog.getWindow().setLayout(Math.max(width, 540), android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
-    }
-
-    private boolean isSystemOrSelfPackage(String pkg) {
-        if (pkg == null || pkg.isEmpty()) return true;
-        if (pkg.equals(getPackageName())) return true;
-        return pkg.equals("android") ||
-                pkg.equals("com.android.systemui") ||
-                pkg.startsWith("com.google.android.inputmethod") ||
-                pkg.startsWith("com.android.inputmethod") ||
-                pkg.equals("com.android.phone");
-    }
-
-    private void recordRecentApp(String pkg) {
-        if (!isSystemOrSelfPackage(pkg)) {
-            prefHelper.addRecentApp(pkg);
-        }
-    }
-
-    private void triggerSystemRecents() {
-        // 1. Direct root / shell keyevent for KEYCODE_APP_SWITCH (187)
-        try {
-            Runtime.getRuntime().exec("input keyevent 187");
-            return;
-        } catch (Exception ignored) {}
-
-        // 2. Reflection on IStatusBarService toggleRecentApps()
-        try {
-            Class<?> serviceManager = Class.forName("android.os.ServiceManager");
-            Method getService = serviceManager.getMethod("getService", String.class);
-            IBinder binder = (IBinder) getService.invoke(null, "statusbar");
-            if (binder != null) {
-                Class<?> statusBarStub = Class.forName("com.android.internal.statusbar.IStatusBarService$Stub");
-                Method asInterface = statusBarStub.getMethod("asInterface", IBinder.class);
-                Object statusBar = asInterface.invoke(null, binder);
-                if (statusBar != null) {
-                    Method toggleRecents = statusBar.getClass().getMethod("toggleRecentApps");
-                    toggleRecents.invoke(statusBar);
-                    return;
-                }
-            }
-        } catch (Exception ignored) {}
-
-        // 3. Automotive ROM vendor broadcast intents for Task Switcher / Recent Apps
-        String[] vendorRecentActions = {
-                "com.android.systemui.recent.action.TOGGLE_RECENTS",
-                "action.hct.recents",
-                "com.syu.recents",
-                "com.ts.recents",
-                "com.microntek.recents",
-                "com.android.internal.policy.impl.recents"
-        };
-        for (String action : vendorRecentActions) {
-            try {
-                sendBroadcast(new Intent(action));
-            } catch (Exception ignored) {}
-        }
+    private boolean isPhoneLinkActive() {
+        return isCarPlayConnected || carPlayLinked || (btWatcher != null && btWatcher.getConnectedDevice() != null);
     }
 
     private void setupDashWidgets() {
@@ -551,8 +311,7 @@ public class MainActivity extends AppCompatActivity {
 
         if (cardBluetooth != null) {
             cardBluetooth.setOnClickListener(v -> {
-                boolean isBtActive = isCarPlayConnected || (btWatcher != null && (btWatcher.getConnectedDevice() != null || btWatcher.isAudioA2dpActive() || btWatcher.checkVendorBtConnected()));
-                if (isBtActive) {
+                if (isPhoneLinkActive()) {
                     launchCarPlay();
                 } else {
                     showDeviceSelectorDialog(false);
@@ -839,6 +598,12 @@ public class MainActivity extends AppCompatActivity {
         final Button btnSrcUsb = viewAudio.findViewById(R.id.btnSrcUsb);
         final Button btnRadioPlay = viewAudio.findViewById(R.id.btnRadioPlay);
 
+        View audioArtFrame = viewAudio.findViewById(R.id.audioArtFrame);
+        if (audioArtFrame != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            audioArtFrame.setClipToOutline(true);
+            audioArtFrame.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
+        }
+
 
         btnSrcRadio.setOnClickListener(v -> {
             tvActive.setText("Radio");
@@ -952,19 +717,11 @@ public class MainActivity extends AppCompatActivity {
                 double f = Double.parseDouble(tvFreq.getText().toString()) - 0.1;
                 String freqStr = String.format(Locale.US, "%.1f", Math.max(87.5, f));
                 tvFreq.setText(freqStr);
-                if (isRadioPlaying && tvPreset != null) {
-                    tvPreset.setText("Active · " + freqStr + " MHz");
+                if (isRadioPlaying) {
+                    if (tvPreset != null) tvPreset.setText("Active · " + freqStr + " MHz");
+                    if (tvTrackTitle != null) setTrackText("FM " + freqStr + " MHz", null);
+                    sendRadioTuneBroadcasts(freqStr);
                 }
-                if (isRadioPlaying && tvTrackTitle != null) {
-                    setTrackText("FM " + freqStr + " MHz", null);
-                }
-                try {
-                    int freqKhz = (int) (Double.parseDouble(freqStr) * 1000);
-                    sendBroadcast(new Intent("com.ts.radio.tune").putExtra("freq", freqKhz));
-                    sendBroadcast(new Intent("com.microntek.radio.tune").putExtra("freq", freqKhz));
-                    sendBroadcast(new Intent("com.allwinner.radio.tune").putExtra("freq", freqKhz));
-                    sendBroadcast(new Intent("com.syu.radio.tune").putExtra("freq", freqKhz));
-                } catch (Exception ignored) {}
             } catch (Exception ignored) {}
         });
 
@@ -973,19 +730,11 @@ public class MainActivity extends AppCompatActivity {
                 double f = Double.parseDouble(tvFreq.getText().toString()) + 0.1;
                 String freqStr = String.format(Locale.US, "%.1f", Math.min(108.0, f));
                 tvFreq.setText(freqStr);
-                if (isRadioPlaying && tvPreset != null) {
-                    tvPreset.setText("Active · " + freqStr + " MHz");
+                if (isRadioPlaying) {
+                    if (tvPreset != null) tvPreset.setText("Active · " + freqStr + " MHz");
+                    if (tvTrackTitle != null) setTrackText("FM " + freqStr + " MHz", null);
+                    sendRadioTuneBroadcasts(freqStr);
                 }
-                if (isRadioPlaying && tvTrackTitle != null) {
-                    setTrackText("FM " + freqStr + " MHz", null);
-                }
-                try {
-                    int freqKhz = (int) (Double.parseDouble(freqStr) * 1000);
-                    sendBroadcast(new Intent("com.ts.radio.tune").putExtra("freq", freqKhz));
-                    sendBroadcast(new Intent("com.microntek.radio.tune").putExtra("freq", freqKhz));
-                    sendBroadcast(new Intent("com.allwinner.radio.tune").putExtra("freq", freqKhz));
-                    sendBroadcast(new Intent("com.syu.radio.tune").putExtra("freq", freqKhz));
-                } catch (Exception ignored) {}
             } catch (Exception ignored) {}
         });
     }
@@ -1093,12 +842,30 @@ public class MainActivity extends AppCompatActivity {
             if (gpsManager != null) gpsManager.start();
             notifier.show(Notifier.Kind.INFO, "GPS restarted");
         });
+        androidx.appcompat.widget.SwitchCompat swWeather = settingsView("switchSetOnlineWeather");
+        if (swWeather != null) {
+            swWeather.setChecked(prefHelper.isOnlineWeatherAllowed() && prefHelper.isAutoWeatherEnabled());
+            onSettingsRow("rowSetOnlineWeather", () -> {
+                boolean next = !(prefHelper.isOnlineWeatherAllowed() && prefHelper.isAutoWeatherEnabled());
+                prefHelper.setOnlineWeatherAllowed(next);
+                prefHelper.setAutoWeatherEnabled(next);
+                swWeather.setChecked(next);
+                if (next && thermometerWatcher != null) {
+                    thermometerWatcher.triggerImmediateLocationWeatherSync();
+                    notifier.show(Notifier.Kind.OK, "Online GPS weather enabled");
+                } else {
+                    notifier.show(Notifier.Kind.INFO, "Online GPS weather disabled");
+                }
+            });
+        }
 
         // Audio
         btnSelectRadioApp = settingsView("tvSetRadioApp");
         btnSelectRadioApp.setText(prefHelper.getRadioName());
         onSettingsRow("rowSetRadioApp", this::showRadioPicker);
         onSettingsRow("rowSetEqualiser", this::openAudioEqualizer);
+        refreshMediaAccessRow();
+        onSettingsRow("rowSetMediaAccess", this::openMediaAccessSettings);
 
         // Display
         androidx.appcompat.widget.SwitchCompat swNight = settingsView("switchSetNight");
@@ -1119,6 +886,12 @@ public class MainActivity extends AppCompatActivity {
         mph.setOnClickListener(v -> { if (!prefHelper.getSpeedUnit().equals(PreferenceHelper.UNIT_MPH)) toggleSpeedUnit(); });
         onSettingsRow("rowSetUnits", this::toggleSpeedUnit);
         updateUnitSegment();
+        View tempC = settingsView("segTempC");
+        View tempF = settingsView("segTempF");
+        if (tempC != null) tempC.setOnClickListener(v -> { if (isTempFahrenheit()) toggleTempUnit(); });
+        if (tempF != null) tempF.setOnClickListener(v -> { if (!isTempFahrenheit()) toggleTempUnit(); });
+        onSettingsRow("rowSetTempUnits", this::toggleTempUnit);
+        updateTempUnitSegment();
         androidx.appcompat.widget.SwitchCompat swClock = settingsView("switchSetClock");
         swClock.setChecked(is24HourClock());
         updateClockDetail();
@@ -1138,7 +911,10 @@ public class MainActivity extends AppCompatActivity {
             }
         });
         onSettingsRow("rowSetBluetooth", this::openBluetoothManager);
-        onSettingsRow("rowSetRestart", this::recreate);
+        onSettingsRow("rowSetRestart", () -> {
+            saveActiveTabForRecreate();
+            recreate();
+        });
         onSettingsRow("rowSetReport", this::showHeadUnitReport);
         // About is filled by refreshAbout() each time it is opened.
     }
@@ -1232,7 +1008,59 @@ public class MainActivity extends AppCompatActivity {
         TextView detail = settingsView("tvSetUnits");
         kmh.setSelected(!mph);
         mphView.setSelected(mph);
-        detail.setText(mph ? "Miles and °F" : "Kilometres and °C");
+        detail.setText(mph ? "Miles per hour (mph)" : "Kilometres per hour (km/h)");
+    }
+
+    private boolean isTempFahrenheit() {
+        if (prefHelper.isTempFahrenheitSet()) return prefHelper.isTempFahrenheit();
+        return PreferenceHelper.UNIT_MPH.equals(prefHelper.getSpeedUnit());
+    }
+
+    private void updateTempUnitSegment() {
+        if (viewSetup == null) return;
+        boolean fahr = isTempFahrenheit();
+        TextView segC = settingsView("segTempC");
+        TextView segF = settingsView("segTempF");
+        TextView detail = settingsView("tvSetTempUnits");
+        if (segC != null) segC.setSelected(!fahr);
+        if (segF != null) segF.setSelected(fahr);
+        if (detail != null) detail.setText(fahr ? "Degrees Fahrenheit (°F)" : "Degrees Celsius (°C)");
+    }
+
+    private void toggleTempUnit() {
+        boolean next = !isTempFahrenheit();
+        prefHelper.setTempFahrenheit(next);
+        updateTempUnitSegment();
+        if (thermometerWatcher != null) {
+            thermometerWatcher.setUseFahrenheit(next);
+        }
+        notifier.show(Notifier.Kind.INFO, "Temperature set to " + (next ? "°F" : "°C"));
+    }
+
+    private void refreshMediaAccessRow() {
+        TextView detail = settingsView("tvSetMediaAccess");
+        if (detail == null) return;
+        if (NotificationAccess.isGranted(this)) {
+            detail.setText("Allowed · showing live track info and album art");
+        } else {
+            detail.setText("Off · tap to grant notification access");
+        }
+    }
+
+    private void openMediaAccessSettings() {
+        Intent settings = NotificationAccess.createSettingsIntent(this);
+        if (settings != null) {
+            try {
+                startActivity(settings);
+                return;
+            } catch (Exception ignored) {}
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Notification access")
+                .setMessage("This head unit doesn't expose Notification Access in Settings.\n\nFrom a computer connected via ADB, run:\n\n"
+                        + NotificationAccess.adbGrantCommand(this))
+                .setPositiveButton("Close", null)
+                .show();
     }
 
     private boolean is24HourClock() {
@@ -1253,9 +1081,6 @@ public class MainActivity extends AppCompatActivity {
         if (tvSpeedUnit != null) tvSpeedUnit.setText(next.toLowerCase(Locale.US));
         if (gpsManager != null) {
             gpsManager.setUseMph(next.equals(PreferenceHelper.UNIT_MPH));
-        }
-        if (thermometerWatcher != null) {
-            thermometerWatcher.setUseFahrenheit(next.equals(PreferenceHelper.UNIT_MPH));
         }
         notifier.show(Notifier.Kind.INFO, "Speedometer set to " + next);
     }
@@ -1704,13 +1529,22 @@ public class MainActivity extends AppCompatActivity {
         } catch (Exception ignored) {}
     }
 
+    private void sendRadioTuneBroadcasts(String freqStr) {
+        try {
+            int freqKhz = (int) (Double.parseDouble(freqStr) * 1000);
+            sendBroadcast(new Intent("com.ts.radio.tune").putExtra("freq", freqKhz));
+            sendBroadcast(new Intent("com.microntek.radio.tune").putExtra("freq", freqKhz));
+            sendBroadcast(new Intent("com.allwinner.radio.tune").putExtra("freq", freqKhz));
+            sendBroadcast(new Intent("com.syu.radio.tune").putExtra("freq", freqKhz));
+        } catch (Exception ignored) {}
+    }
+
     private void sendRadioHardwarePauseBroadcasts() {
         try {
             sendBroadcast(new Intent("com.ts.radio.stop"));
             sendBroadcast(new Intent("com.ts.radio.pause"));
             sendBroadcast(new Intent("com.allwinner.radio.stop"));
             sendBroadcast(new Intent("com.allwinner.radio.pause"));
-            sendBroadcast(new Intent("com.microntek.radio.power"));
             sendBroadcast(new Intent("com.microntek.radio.stop"));
             sendBroadcast(new Intent("com.microntek.media.key").putExtra("keycode", KeyEvent.KEYCODE_MEDIA_PAUSE));
             sendBroadcast(new Intent("com.syu.radio.pause"));
@@ -1788,9 +1622,14 @@ public class MainActivity extends AppCompatActivity {
         return new SimpleDateFormat(is24HourClock() ? "H:mm" : "h:mm a", Locale.getDefault()).format(c.getTime());
     }
 
+    private void saveActiveTabForRecreate() {
+        getSharedPreferences("ad_display", MODE_PRIVATE).edit()
+                .putInt("reopen_tab", tabIndexFor(currentActiveRailBtn)).apply();
+    }
+
     private void setThemeMode(String mode) {
         getSharedPreferences("ad_display", MODE_PRIVATE).edit()
-                .putString("theme_mode", mode).putBoolean("reopen_settings", true).apply();
+                .putString("theme_mode", mode).putInt("reopen_tab", SCREEN_SETUP).apply();
         recreate();
     }
 
@@ -1807,9 +1646,7 @@ public class MainActivity extends AppCompatActivity {
     private void checkAutoTheme() {
         if (!activityResumed || !THEME_AUTO.equals(themeMode())) return;
         if (autoIsNight() != appliedNight) {
-            if (viewSetup != null && viewSetup.getVisibility() == View.VISIBLE) {
-                getSharedPreferences("ad_display", MODE_PRIVATE).edit().putBoolean("reopen_settings", true).apply();
-            }
+            saveActiveTabForRecreate();
             recreate();
         }
     }
@@ -2248,9 +2085,7 @@ public class MainActivity extends AppCompatActivity {
                 if (viewAudio == null) {
                     viewAudio = inflater.inflate(R.layout.view_audio, viewContainer, false);
                     setupAudioWidgets();
-                    MediaStateHolder.Snapshot s = MediaStateHolder.getInstance().getSnapshot();
-                    setTrackText(s.title, s.artist);
-                    if (s.hasTrack()) setPlayState(s.playing);
+                    applyMediaSnapshot(MediaStateHolder.getInstance().getSnapshot());
                     setRadioButtonIcon(isRadioPlaying);
                 }
                 return viewAudio;
@@ -2287,6 +2122,26 @@ public class MainActivity extends AppCompatActivity {
             screen(order[next[0]++]);
             return next[0] < order.length;
         }));
+    }
+
+    private int tabIndexFor(View railBtn) {
+        if (railBtn == railBtnCarPlay) return SCREEN_CARPLAY;
+        if (railBtn == railBtnMaps) return SCREEN_MAPS;
+        if (railBtn == railBtnAudio) return SCREEN_AUDIO;
+        if (railBtn == railBtnApps) return SCREEN_APPS;
+        if (railBtn == railBtnSetup) return SCREEN_SETUP;
+        return SCREEN_DASH;
+    }
+
+    private View railButtonFor(int tab) {
+        switch (tab) {
+            case SCREEN_CARPLAY: return railBtnCarPlay;
+            case SCREEN_MAPS: return railBtnMaps;
+            case SCREEN_AUDIO: return railBtnAudio;
+            case SCREEN_APPS: return railBtnApps;
+            case SCREEN_SETUP: return railBtnSetup;
+            default: return railBtnDash;
+        }
     }
 
     private void showView(View targetView, View activeRailBtn) {
@@ -2418,15 +2273,25 @@ public class MainActivity extends AppCompatActivity {
             public void onCoordinatesUpdated(double latitude, double longitude, double altitudeMeters, float accuracyMeters) {
                 runOnUiThread(() -> {
                     setDot(findViewById(R.id.ivGpsDot), R.color.ad_ok);
-                    lastLocationText = String.format(Locale.US, "%.4f° %s, %.4f° %s · %.0f m · ±%.0f m",
-                            Math.abs(latitude), latitude >= 0 ? "N" : "S",
-                            Math.abs(longitude), longitude >= 0 ? "E" : "W", altitudeMeters, accuracyMeters);
+                    StringBuilder locSb = new StringBuilder(GeoFormat.formatPair(latitude, longitude, 4));
+                    if (!Double.isNaN(altitudeMeters)) {
+                        locSb.append(String.format(Locale.US, " · %.0f m", altitudeMeters));
+                    }
+                    if (!Float.isNaN(accuracyMeters)) {
+                        locSb.append(String.format(Locale.US, " · ±%.0f m", accuracyMeters));
+                    }
+                    lastLocationText = locSb.toString();
                     TextView about = viewSetup != null ? viewSetup.findViewById(R.id.tvSetLocation) : null;
                     if (about != null) about.setText(lastLocationText);
                     if (tvNavAccuracy != null) {
-                        tvNavAccuracy.setText(accuracyMeters <= 10 ? "GPS good" : accuracyMeters <= 30 ? "GPS weak" : "GPS poor");
-                        if (viewMaps != null) setDot(viewMaps.findViewById(R.id.ivNavGpsDot),
-                                accuracyMeters <= 30 ? R.color.ad_ok : R.color.ad_caution);
+                        if (Float.isNaN(accuracyMeters)) {
+                            tvNavAccuracy.setText("GPS fix");
+                            if (viewMaps != null) setDot(viewMaps.findViewById(R.id.ivNavGpsDot), R.color.ad_ok);
+                        } else {
+                            tvNavAccuracy.setText(accuracyMeters <= 10 ? "GPS good" : accuracyMeters <= 30 ? "GPS weak" : "GPS poor");
+                            if (viewMaps != null) setDot(viewMaps.findViewById(R.id.ivNavGpsDot),
+                                    accuracyMeters <= 30 ? R.color.ad_ok : R.color.ad_caution);
+                        }
                     }
                     if (thermometerWatcher != null && Math.abs(latitude) > 0.01 && Math.abs(longitude) > 0.01) {
                         thermometerWatcher.onLocationUpdated(latitude, longitude);
@@ -2502,13 +2367,21 @@ public class MainActivity extends AppCompatActivity {
 
     /** True while the CarPlay app has a phone linked (see {@link CarPlayLink}). */
     private boolean carPlayLinked;
+    private boolean autoLaunchedForCurrentLink = false;
     private static final long CARPLAY_LINK_POLL_MS = 3000;
     private final Runnable carPlayLinkPoll = new Runnable() {
         @Override
         public void run() {
             boolean linked = CarPlayLink.isActive();
+            if (!linked && !isCarPlayConnected) {
+                autoLaunchedForCurrentLink = false;
+            }
             if (linked != carPlayLinked) {
                 carPlayLinked = linked;
+                if (linked && isAutoOpenCarPlay() && activityResumed && !autoLaunchedForCurrentLink) {
+                    autoLaunchedForCurrentLink = true;
+                    launchCarPlay();
+                }
                 // Android's Bluetooth evidence wins when it has a phone; otherwise show the link.
                 if (!isCarPlayConnected) updateDisconnectedPhoneUi();
             }
@@ -2535,14 +2408,10 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        if (isCarPlayConnected && savedName != null) {
-            updateConnectedPhoneUi(savedName, "Projection active");
-            return;
-        }
         if (savedName != null) {
-            showPhoneState(savedName, "Not connected", "Open CarPlay to start", R.color.ad_label_2, false);
+            showPhoneState(savedName, "Not connected", "Not connected", R.color.ad_label_3, false);
         } else {
-            showPhoneState("No phone", "", "Choose a phone to connect", R.color.ad_label_2, false);
+            showPhoneState("No phone", "Not connected", "Not connected", R.color.ad_label_3, false);
         }
     }
 
@@ -2554,14 +2423,13 @@ public class MainActivity extends AppCompatActivity {
         lastPhoneStatus = status;
         lastPhoneStatusColor = statusColor;
         lastPhoneConnected = connected;
-        int accent = accent();
-        int inactive = color(R.color.ad_label_3);
+        int dotColor = statusColor != 0 ? statusColor : (connected ? R.color.ad_ok : R.color.ad_label_3);
         if (tvHeaderBluetooth != null) tvHeaderBluetooth.setText(connected ? name : "No phone");
-        setDot(ivHeaderBtIcon, connected ? R.color.ad_ok : R.color.ad_label_3);
-        if (viewDash != null) setDot(viewDash.findViewById(R.id.ivBtStatusDot), connected ? R.color.ad_ok : R.color.ad_label_3);
+        setDot(ivHeaderBtIcon, dotColor);
+        if (viewDash != null) setDot(viewDash.findViewById(R.id.ivBtStatusDot), dotColor);
         if (tvBtDeviceName != null) tvBtDeviceName.setText(name);
         if (tvBtProfileDetail != null) tvBtProfileDetail.setText(detail);
-        if (tvBtStatusBadge != null) tvBtStatusBadge.setText(connected ? "Connected" : "Not connected");
+        if (tvBtStatusBadge != null) tvBtStatusBadge.setText(status != null && !status.isEmpty() ? status : (connected ? "Connected" : "Not connected"));
         if (viewCarPlay != null) {
             TextView device = viewCarPlay.findViewById(R.id.tvConnectDevice);
             TextView line = viewCarPlay.findViewById(R.id.tvConnectStatus);
@@ -2570,8 +2438,8 @@ public class MainActivity extends AppCompatActivity {
             // A saved but disconnected phone is named, as on the Home tile.
             if (device != null) device.setText(connected ? name + " is connected"
                     : "No phone".equals(name) ? "No phone connected" : name);
-            if (line != null) line.setText(connected ? "Calls and audio" : "Not connected");
-            setDot(viewCarPlay.findViewById(R.id.ivConnectDot), connected ? R.color.ad_ok : R.color.ad_label_3);
+            if (line != null) line.setText(detail != null && !detail.isEmpty() ? detail : (connected ? "Calls and audio" : "Not connected"));
+            setDot(viewCarPlay.findViewById(R.id.ivConnectDot), dotColor);
             if (body != null) {
                 body.setText(connected
                         ? "CarPlay opens in " + carPlayAppName() + "."
@@ -2619,7 +2487,7 @@ public class MainActivity extends AppCompatActivity {
                 tvWeatherIcon.setText(condition != null ? condition : "");
             }
         }));
-        thermometerWatcher.setUseFahrenheit(prefHelper.getSpeedUnit().equals(PreferenceHelper.UNIT_MPH));
+        thermometerWatcher.setUseFahrenheit(isTempFahrenheit());
         thermometerWatcher.start();
     }
 
@@ -2633,12 +2501,15 @@ public class MainActivity extends AppCompatActivity {
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(32, 32, 32, 32);
-        layout.setBackgroundResource(R.drawable.ad_bg_notification);
+        layout.setPadding(dp(24), dp(24), dp(24), dp(24));
+        android.graphics.drawable.Drawable sheetBg = skin != null && skin.isActive()
+                ? skin.background(R.drawable.ad_bg_glass_sheet)
+                : ContextCompat.getDrawable(this, R.drawable.ad_bg_glass_sheet);
+        layout.setBackground(sheetBg);
 
         TextView title = new TextView(this);
         title.setText("Calibrate temperature");
-        title.setTextColor(ContextCompat.getColor(this, R.color.ad_label_1));
+        title.setTextColor(color(R.color.ad_label_1));
         title.setTextSize(22);
         title.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(this, R.font.atkinson_next_semibold));
         layout.addView(title);
@@ -2649,20 +2520,20 @@ public class MainActivity extends AppCompatActivity {
         subtitle.setText(hasReading
                 ? "Match the outside temperature on your instrument cluster, or use GPS weather."
                 : "No temperature reading. Set it from your instrument cluster with − and +, or use GPS weather.");
-        subtitle.setTextColor(ContextCompat.getColor(this, R.color.ad_label_2));
+        subtitle.setTextColor(color(R.color.ad_label_2));
         subtitle.setTextSize(16);
-        subtitle.setPadding(0, 8, 0, 16);
+        subtitle.setPadding(0, dp(8), 0, dp(16));
         layout.addView(subtitle);
 
         final TextView tvCurrentVal = new TextView(this);
         final float[] tempHolder = new float[]{ thermometerWatcher.getCurrentTempCelsius() };
-        final boolean isMph = prefHelper.getSpeedUnit().equals(PreferenceHelper.UNIT_MPH);
-        updateTempDisplay(tvCurrentVal, tempHolder[0], isMph);
+        final boolean isFahr = thermometerWatcher.isFahrenheit();
+        updateTempDisplay(tvCurrentVal, tempHolder[0], isFahr);
         tvCurrentVal.setTextSize(48);
-        tvCurrentVal.setTextColor(ContextCompat.getColor(this, R.color.ad_label_1));
+        tvCurrentVal.setTextColor(color(R.color.ad_label_1));
         tvCurrentVal.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(this, R.font.atkinson_next_semibold));
         tvCurrentVal.setGravity(Gravity.CENTER);
-        tvCurrentVal.setPadding(0, 0, 0, 16);
+        tvCurrentVal.setPadding(0, 0, 0, dp(16));
         layout.addView(tvCurrentVal);
 
         LinearLayout btnRow = new LinearLayout(this);
@@ -2672,27 +2543,31 @@ public class MainActivity extends AppCompatActivity {
         // The first press with no reading starts from a mild 20 °C rather than from nothing.
         Button btnMinus = new Button(this);
         btnMinus.setText("− 1°");
-        btnMinus.setTextSize(24);
-        btnMinus.setTextColor(ContextCompat.getColor(this, R.color.ad_label_1));
-        btnMinus.setBackgroundResource(R.drawable.ad_bg_btn_secondary);
-        btnMinus.setLayoutParams(new LinearLayout.LayoutParams(0, 72, 1f));
+        btnMinus.setTextSize(22);
+        btnMinus.setTextColor(color(R.color.ad_label_1));
+        btnMinus.setBackground(skin != null && skin.isActive()
+                ? skin.background(R.drawable.ad_bg_btn_secondary)
+                : ContextCompat.getDrawable(this, R.drawable.ad_bg_btn_secondary));
+        btnMinus.setLayoutParams(new LinearLayout.LayoutParams(0, dp(64), 1f));
         btnMinus.setOnClickListener(v -> {
             tempHolder[0] = Float.isNaN(tempHolder[0]) ? 20f : tempHolder[0] - 1.0f;
-            updateTempDisplay(tvCurrentVal, tempHolder[0], isMph);
+            updateTempDisplay(tvCurrentVal, tempHolder[0], isFahr);
         });
 
         View spacer = new View(this);
-        spacer.setLayoutParams(new LinearLayout.LayoutParams(16, 72));
+        spacer.setLayoutParams(new LinearLayout.LayoutParams(dp(16), dp(64)));
 
         Button btnPlus = new Button(this);
         btnPlus.setText("+ 1°");
-        btnPlus.setTextSize(24);
-        btnPlus.setTextColor(ContextCompat.getColor(this, R.color.ad_label_1));
-        btnPlus.setBackgroundResource(R.drawable.ad_bg_btn_secondary);
-        btnPlus.setLayoutParams(new LinearLayout.LayoutParams(0, 72, 1f));
+        btnPlus.setTextSize(22);
+        btnPlus.setTextColor(color(R.color.ad_label_1));
+        btnPlus.setBackground(skin != null && skin.isActive()
+                ? skin.background(R.drawable.ad_bg_btn_secondary)
+                : ContextCompat.getDrawable(this, R.drawable.ad_bg_btn_secondary));
+        btnPlus.setLayoutParams(new LinearLayout.LayoutParams(0, dp(64), 1f));
         btnPlus.setOnClickListener(v -> {
             tempHolder[0] = Float.isNaN(tempHolder[0]) ? 20f : tempHolder[0] + 1.0f;
-            updateTempDisplay(tvCurrentVal, tempHolder[0], isMph);
+            updateTempDisplay(tvCurrentVal, tempHolder[0], isFahr);
         });
 
         btnRow.addView(btnMinus);
@@ -2704,20 +2579,24 @@ public class MainActivity extends AppCompatActivity {
         btnSyncGps.setText("Use GPS weather");
         btnSyncGps.setAllCaps(false);
         btnSyncGps.setTextSize(18);
-        btnSyncGps.setTextColor(ContextCompat.getColor(this, R.color.ad_label_1));
-        btnSyncGps.setBackgroundResource(R.drawable.ad_bg_btn_secondary);
-        LinearLayout.LayoutParams lpGps = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 64);
-        lpGps.setMargins(0, 16, 0, 0);
+        btnSyncGps.setTextColor(color(R.color.ad_label_1));
+        btnSyncGps.setBackground(skin != null && skin.isActive()
+                ? skin.background(R.drawable.ad_bg_btn_secondary)
+                : ContextCompat.getDrawable(this, R.drawable.ad_bg_btn_secondary));
+        LinearLayout.LayoutParams lpGps = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(64));
+        lpGps.setMargins(0, dp(16), 0, 0);
         btnSyncGps.setLayoutParams(lpGps);
 
         Button btnSave = new Button(this);
         btnSave.setText("Save temperature");
         btnSave.setAllCaps(false);
         btnSave.setTextSize(18);
-        btnSave.setTextColor(ContextCompat.getColor(this, R.color.ad_on_accent));
-        btnSave.setBackgroundResource(R.drawable.ad_bg_btn_primary);
-        LinearLayout.LayoutParams lpSave = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 64);
-        lpSave.setMargins(0, 12, 0, 0);
+        btnSave.setTextColor(color(R.color.ad_on_accent));
+        btnSave.setBackground(skin != null && skin.isActive()
+                ? skin.background(R.drawable.ad_bg_btn_primary)
+                : ContextCompat.getDrawable(this, R.drawable.ad_bg_btn_primary));
+        LinearLayout.LayoutParams lpSave = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(64));
+        lpSave.setMargins(0, dp(12), 0, 0);
         btnSave.setLayoutParams(lpSave);
 
         layout.addView(btnSyncGps);
@@ -2728,9 +2607,18 @@ public class MainActivity extends AppCompatActivity {
         scroll.addView(layout);
         builder.setView(scroll);
         AlertDialog dialog = builder.create();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            dialog.getWindow().setDimAmount(0.5f);
+        }
 
         btnSyncGps.setOnClickListener(v -> {
+            prefHelper.setOnlineWeatherAllowed(true);
             prefHelper.setAutoWeatherEnabled(true);
+            if (viewSetup != null) {
+                androidx.appcompat.widget.SwitchCompat swWeather = settingsView("switchSetOnlineWeather");
+                if (swWeather != null) swWeather.setChecked(true);
+            }
             thermometerWatcher.clearManualCalibration();
             Location loc = (gpsManager != null) ? gpsManager.getLastLocation() : null;
             if (loc != null && Math.abs(loc.getLatitude()) > 0.01 && Math.abs(loc.getLongitude()) > 0.01) {
@@ -2980,7 +2868,7 @@ public class MainActivity extends AppCompatActivity {
                     if (b != null) b.setEnabled(false);
                 }
 
-                updateConnectedPhoneUi(name, "Connecting");
+                showPhoneState(name, "Connecting…", "Connecting…", R.color.ad_caution, false);
                 notifier.show(Notifier.Kind.INFO, "Connecting to " + name);
 
                 if (btWatcher != null) {
@@ -3023,6 +2911,9 @@ public class MainActivity extends AppCompatActivity {
                         public void onFailure(BluetoothDevice dev, String errorMessage) {
                             runOnUiThread(() -> {
                                 isBtConnecting = false;
+                                if (!isCarPlayConnected && !carPlayLinked) {
+                                    updateDisconnectedPhoneUi();
+                                }
 
                                 if (deviceSelectorDialog != null && deviceSelectorDialog.isShowing()) {
                                     tvStatus.setText("Couldn't confirm. Already connected?");
@@ -3065,107 +2956,56 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void initMediaReceiver() {
-        mediaReceiver = new BroadcastReceiver() {
-            @Override
-            public void onReceive(Context context, Intent intent) {
-                if (intent == null || intent.getAction() == null) return;
-
-                String title = null;
-                String artist = null;
-                boolean isPlaying = false;
-                boolean hasPlayState = false;
-
-                if (MediaSyncService.ACTION_MEDIA_UPDATED.equals(intent.getAction())) {
-                    title = intent.getStringExtra(MediaSyncService.EXTRA_TRACK_TITLE);
-                    artist = intent.getStringExtra(MediaSyncService.EXTRA_TRACK_ARTIST);
-                    isPlaying = intent.getBooleanExtra(MediaSyncService.EXTRA_IS_PLAYING, false);
-                    hasPlayState = true;
-                } else {
-                    title = intent.getStringExtra("track");
-                    if (title == null) title = intent.getStringExtra("title");
-                    if (title == null) title = intent.getStringExtra("song");
-                    if (title == null) title = intent.getStringExtra("name");
-
-                    artist = intent.getStringExtra("artist");
-                    if (artist == null) artist = intent.getStringExtra("singer");
-                    if (artist == null) artist = intent.getStringExtra("album");
-
-                    if (intent.hasExtra("playing")) {
-                        isPlaying = intent.getBooleanExtra("playing", false);
-                        hasPlayState = true;
-                    } else if (intent.hasExtra("isPlaying")) {
-                        isPlaying = intent.getBooleanExtra("isPlaying", false);
-                        hasPlayState = true;
-                    } else if (intent.hasExtra("playstate")) {
-                        isPlaying = intent.getBooleanExtra("playstate", false);
-                        hasPlayState = true;
-                    }
-                }
-
-                setTrackText(title != null && !title.trim().isEmpty() ? title : null,
-                        artist != null && !artist.trim().isEmpty() ? artist : null);
-                if (btnMediaPlayPause != null && hasPlayState) {
-                    setPlayState(isPlaying);
-                }
-
-                String action = intent.getAction();
-                boolean isCarPlaySource = action != null && (action.startsWith("com.zlink") || action.startsWith("zjinnova") || action.contains("diplay"));
-                if (isCarPlaySource && isPlaying) {
-                    isCarPlayConnected = true;
-                    String savedName = getDeviceNameFromAddress(prefHelper.getSelectedDriverDevice());
-                    updateConnectedPhoneUi(savedName != null ? savedName : "Phone", "CarPlay active");
-                }
-            }
-        };
-
-        IntentFilter filter = new IntentFilter();
-        filter.addAction(MediaSyncService.ACTION_MEDIA_UPDATED);
-        filter.addAction("com.android.music.metachanged");
-        filter.addAction("com.android.music.playstatechanged");
-        filter.addAction("com.android.music.playbackcomplete");
-        filter.addAction("com.spotify.music.metadatachanged");
-        filter.addAction("com.spotify.music.playbackstatechanged");
-        filter.addAction("com.goc.bluetooth.track");
-        filter.addAction("com.goc.bluetooth.avrcp");
-        filter.addAction("com.microntek.bt.music");
-        filter.addAction("com.ts.bt.track");
-        filter.addAction("action.hct.bt.track");
-        filter.addAction("com.zlink.metadata");
-        filter.addAction("com.zlink.music_info");
-        filter.addAction("com.shihab.diplay.METADATA");
-        filter.addAction("com.shihab.diplay.PLAY_STATE");
-        filter.addAction("android.bluetooth.a2dp.profile.action.TRACK_CHANGED");
-
-        try {
-            registerReceiver(mediaReceiver, filter);
-        } catch (Exception ignored) {}
-
         try {
             startService(new Intent(this, MediaSyncService.class));
         } catch (Exception ignored) {}
 
-        // In-process now-playing updates (the MEDIA_UPDATED broadcast is gone).
+        // In-process now-playing updates (no external broadcast listener so metadata cannot be spoofed).
         MediaStateHolder.getInstance().addListener(mediaStateListener);
     }
 
-    private final MediaStateHolder.Listener mediaStateListener = s -> {
-        setTrackText(s.title, s.artist);
-        if (s.hasTrack()) setPlayState(s.playing);
+    private final MediaStateHolder.Listener mediaStateListener = this::applyMediaSnapshot;
+
+    private void applyMediaSnapshot(MediaStateHolder.Snapshot s) {
+        if (s == null) return;
+        if (s.hasTrack()) {
+            setTrackText(s.title, s.artist != null ? s.artist : "");
+            setPlayState(s.playing);
+        } else if (!isRadioPlaying) {
+            if (tvTrackTitle != null) tvTrackTitle.setText("Nothing playing");
+            if (tvTrackArtist != null) tvTrackArtist.setText("Play from phone or radio");
+            TextView audioTitle = viewAudio != null ? viewAudio.findViewById(R.id.tvAudioTrackTitle) : null;
+            TextView audioArtist = viewAudio != null ? viewAudio.findViewById(R.id.tvAudioTrackArtist) : null;
+            if (audioTitle != null) audioTitle.setText("Nothing playing");
+            if (audioArtist != null) audioArtist.setText("Choose a source below");
+            setPlayState(false);
+        }
+
+        String sourceName = s.sourcePackage != null ? appLabel(s.sourcePackage) : "";
         if (viewDash != null) {
             ImageView art = viewDash.findViewById(R.id.ivAlbumArt);
             View placeholder = viewDash.findViewById(R.id.ivAlbumArtPlaceholder);
             if (art != null) art.setImageBitmap(s.art);
             if (placeholder != null) placeholder.setVisibility(s.art != null ? View.GONE : View.VISIBLE);
             TextView source = viewDash.findViewById(R.id.tvTrackSource);
-            if (source != null && s.sourcePackage != null) source.setText(appLabel(s.sourcePackage));
+            if (source != null) source.setText(s.hasTrack() ? sourceName : "");
         }
-        // Only a CarPlay bridge playing means projection is running; any other player does not.
+        if (viewAudio != null) {
+            ImageView art = viewAudio.findViewById(R.id.ivAudioAlbumArt);
+            View placeholder = viewAudio.findViewById(R.id.ivAudioAlbumArtPlaceholder);
+            if (art != null) art.setImageBitmap(s.art);
+            if (placeholder != null) placeholder.setVisibility(s.art != null ? View.GONE : View.VISIBLE);
+            TextView activeSource = viewAudio.findViewById(R.id.tvAudioActiveSource);
+            if (activeSource != null && !isRadioPlaying) {
+                activeSource.setText(!sourceName.isEmpty() ? sourceName : "No source");
+            }
+        }
+        // Only a CarPlay bridge actively playing updates the projection banner; never flip disconnected state to true permanently.
         if (s.playing && isCarPlayBridge(s.sourcePackage)) {
-            isCarPlayConnected = true;
             String savedName = getDeviceNameFromAddress(prefHelper.getSelectedDriverDevice());
             updateConnectedPhoneUi(savedName != null ? savedName : "Phone", "CarPlay active");
         }
-    };
+    }
 
     private boolean isCarPlayBridge(String pkg) {
         if (pkg == null) return false;
@@ -3273,7 +3113,6 @@ public class MainActivity extends AppCompatActivity {
                 intent.setComponent(new ComponentName(app.getPackageName(), app.getActivityName()));
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
                 startActivity(intent);
-                recordRecentApp(app.getPackageName());
                 return true;
             }
         } catch (Exception ignored) {}
@@ -3288,7 +3127,6 @@ public class MainActivity extends AppCompatActivity {
             if (intent != null) {
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
                 startActivity(intent);
-                recordRecentApp(packageName);
                 return true;
             }
 
@@ -3304,7 +3142,6 @@ public class MainActivity extends AppCompatActivity {
                 launchIntent.setComponent(cn);
                 launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
                 startActivity(launchIntent);
-                recordRecentApp(packageName);
                 return true;
             }
         } catch (Exception e) {
@@ -3367,6 +3204,7 @@ public class MainActivity extends AppCompatActivity {
         makeFullScreen();
         if (gpsManager != null) gpsManager.start();
         if (btWatcher != null) btWatcher.forceRefresh();
+        if (viewSetup != null) refreshMediaAccessRow();
         clockHandler.removeCallbacks(carPlayLinkPoll);
         clockHandler.post(carPlayLinkPoll);
         checkAutoTheme();
@@ -3391,11 +3229,6 @@ public class MainActivity extends AppCompatActivity {
             deviceSelectorDialog.dismiss();
         }
         MediaStateHolder.getInstance().removeListener(mediaStateListener);
-        if (mediaReceiver != null) {
-            try {
-                unregisterReceiver(mediaReceiver);
-            } catch (Exception ignored) {}
-        }
         if (packageReceiver != null) {
             try {
                 unregisterReceiver(packageReceiver);

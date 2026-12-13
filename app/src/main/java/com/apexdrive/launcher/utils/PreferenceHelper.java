@@ -253,7 +253,7 @@ public class PreferenceHelper {
     }
 
     public String getMapName() {
-        return prefs.getString(KEY_MAP_NAME, "OsmAnd Offline Maps");
+        return prefs.getString(KEY_MAP_NAME, "OsmAnd");
     }
 
     public void setMapName(String name) {

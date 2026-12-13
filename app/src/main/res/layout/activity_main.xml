@@ -153,30 +153,5 @@
                 android:fontFamily="@font/atkinson_next_medium"
                 android:text="No phone" />
         </LinearLayout>
-
-        <!-- Retired from the status bar; kept for the code that still addresses them. -->
-        <LinearLayout
-            android:id="@+id/btnHeaderRecents"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:visibility="gone">
-
-            <ImageView
-                android:id="@+id/ivHeaderRecentsIcon"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:importantForAccessibility="no" />
-
-            <TextView
-                android:id="@+id/tvHeaderRecentsText"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/tvVehicleModel"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:visibility="gone" />
     </LinearLayout>
 </FrameLayout>

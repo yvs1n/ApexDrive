@@ -23,16 +23,25 @@
             android:orientation="horizontal">
 
             <FrameLayout
+                android:id="@+id/audioArtFrame"
                 android:layout_width="248dp"
                 android:layout_height="248dp"
                 android:background="@drawable/ad_bg_art">
 
                 <ImageView
+                    android:id="@+id/ivAudioAlbumArtPlaceholder"
                     android:layout_width="96dp"
                     android:layout_height="96dp"
                     android:layout_gravity="center"
                     android:src="@drawable/ic_sym_music_note"
                     app:tint="@color/ad_label_3"
+                    android:importantForAccessibility="no" />
+
+                <ImageView
+                    android:id="@+id/ivAudioAlbumArt"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="centerCrop"
                     android:importantForAccessibility="no" />
             </FrameLayout>
 

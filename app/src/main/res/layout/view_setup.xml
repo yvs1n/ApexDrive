@@ -18,7 +18,7 @@
             android:id="@+id/setGrpPhone"
             style="@style/Widget.ApexDrive.ListItem"
             app:drawableStartCompat="@drawable/ic_sym_phone_iphone"
-            android:text="Phone and CarPlay" />
+            android:text="Phone &amp; CarPlay" />
 
         <TextView
             android:id="@+id/setGrpNavigation"
@@ -289,6 +289,46 @@
                             android:text="Use if the position stops updating" />
                     </LinearLayout>
                 </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/rowSetOnlineWeather"
+                    style="@style/Widget.ApexDrive.Row"
+                    android:layout_marginTop="12dp"
+                    android:clickable="true"
+                    android:focusable="true">
+
+                    <ImageView
+                        style="@style/Widget.ApexDrive.RowIcon"
+                        android:src="@drawable/ic_sym_thermostat" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/Widget.ApexDrive.RowTitle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Online GPS weather" />
+
+                        <TextView
+                            android:id="@+id/tvSetOnlineWeather"
+                            style="@style/Widget.ApexDrive.RowDetail"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Sends rounded position to Open-Meteo" />
+                    </LinearLayout>
+                    <androidx.appcompat.widget.SwitchCompat
+                        android:id="@+id/switchSetOnlineWeather"
+                        style="@style/Widget.ApexDrive.Switch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"
+                        android:clickable="false"
+                        android:focusable="false" />
+                </LinearLayout>
             </LinearLayout>
 
             <LinearLayout
@@ -373,6 +413,45 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:text="Head unit sound settings" />
+                    </LinearLayout>
+                    <ImageView
+                        android:layout_width="32dp"
+                        android:layout_height="32dp"
+                        android:layout_marginStart="16dp"
+                        android:src="@drawable/ic_sym_chevron_right"
+                        app:tint="@color/ad_label_2"
+                        android:importantForAccessibility="no" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/rowSetMediaAccess"
+                    style="@style/Widget.ApexDrive.Row"
+                    android:layout_marginTop="12dp"
+                    android:clickable="true"
+                    android:focusable="true">
+
+                    <ImageView
+                        style="@style/Widget.ApexDrive.RowIcon"
+                        android:src="@drawable/ic_sym_music_note" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/Widget.ApexDrive.RowTitle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Media sync access" />
+
+                        <TextView
+                            android:id="@+id/tvSetMediaAccess"
+                            style="@style/Widget.ApexDrive.RowDetail"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Allow notification access for track info and album art" />
                     </LinearLayout>
                     <ImageView
                         android:layout_width="32dp"
@@ -525,6 +604,56 @@
                             android:id="@+id/segUnitMph"
                             style="@style/Widget.ApexDrive.Segment"
                             android:text="mph" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/rowSetTempUnits"
+                    style="@style/Widget.ApexDrive.Row"
+                    android:layout_marginTop="12dp"
+                    android:clickable="true"
+                    android:focusable="true">
+
+                    <ImageView
+                        style="@style/Widget.ApexDrive.RowIcon"
+                        android:src="@drawable/ic_sym_thermostat" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/Widget.ApexDrive.RowTitle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Temperature unit" />
+
+                        <TextView
+                            android:id="@+id/tvSetTempUnits"
+                            style="@style/Widget.ApexDrive.RowDetail"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Degrees Celsius" />
+                    </LinearLayout>
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="56dp"
+                        android:layout_marginStart="16dp"
+                        android:orientation="horizontal"
+                        android:padding="4dp"
+                        android:background="@drawable/ad_bg_segment">
+
+                        <TextView
+                            android:id="@+id/segTempC"
+                            style="@style/Widget.ApexDrive.Segment"
+                            android:text="°C" />
+
+                        <TextView
+                            android:id="@+id/segTempF"
+                            style="@style/Widget.ApexDrive.Segment"
+                            android:text="°F" />
                     </LinearLayout>
                 </LinearLayout>
 

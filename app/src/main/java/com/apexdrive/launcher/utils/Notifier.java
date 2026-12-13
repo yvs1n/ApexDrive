@@ -13,6 +13,7 @@ import android.widget.TextView;
 import androidx.annotation.Nullable;
 
 import com.apexdrive.launcher.R;
+import com.apexdrive.launcher.ui.Skin;
 
 /**
  * Shows one floating notification capsule at a time, replacing Toast.
@@ -27,12 +28,21 @@ public final class Notifier {
     private static final int TOP_MARGIN_DP = 64;
 
     private final Activity activity;
+    @Nullable private Skin skin;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable dismissRunnable = this::dismiss;
     @Nullable private View current;
 
     public Notifier(Activity activity) {
         this.activity = activity;
+    }
+
+    public void setSkin(@Nullable Skin skin) {
+        this.skin = skin;
+    }
+
+    private int color(int colorRes) {
+        return skin != null ? skin.color(colorRes) : activity.getResources().getColor(colorRes);
     }
 
     public void show(Kind kind, String title) {
@@ -51,30 +61,39 @@ public final class Notifier {
 
         dismiss();
         View view = LayoutInflater.from(activity).inflate(R.layout.view_notification, host, false);
+        if (skin != null && skin.isActive()) {
+            skin.apply(view);
+        }
 
         View badge = view.findViewById(R.id.notificationBadge);
         ImageView icon = view.findViewById(R.id.notificationIcon);
+        int badgeBg;
         switch (kind) {
             case OK:
-                badge.setBackgroundResource(R.drawable.ad_bg_badge_ok);
+                badgeBg = R.drawable.ad_bg_badge_ok;
                 icon.setImageResource(R.drawable.ic_sym_check);
-                icon.setColorFilter(activity.getResources().getColor(R.color.ad_on_ok));
+                icon.setColorFilter(color(R.color.ad_on_ok));
                 break;
             case CAUTION:
-                badge.setBackgroundResource(R.drawable.ad_bg_badge_caution);
+                badgeBg = R.drawable.ad_bg_badge_caution;
                 icon.setImageResource(R.drawable.ic_sym_priority_high);
-                icon.setColorFilter(activity.getResources().getColor(R.color.ad_on_caution));
+                icon.setColorFilter(color(R.color.ad_on_caution));
                 break;
             case ALERT:
-                badge.setBackgroundResource(R.drawable.ad_bg_badge_alert);
+                badgeBg = R.drawable.ad_bg_badge_alert;
                 icon.setImageResource(R.drawable.ic_sym_priority_high);
-                icon.setColorFilter(activity.getResources().getColor(R.color.ad_on_alert));
+                icon.setColorFilter(color(R.color.ad_on_alert));
                 break;
             default:
-                badge.setBackgroundResource(R.drawable.ad_bg_badge_neutral);
+                badgeBg = R.drawable.ad_bg_badge_neutral;
                 icon.setImageResource(R.drawable.ic_sym_info);
-                icon.setColorFilter(activity.getResources().getColor(R.color.ad_label_1));
+                icon.setColorFilter(color(R.color.ad_label_1));
                 break;
+        }
+        if (skin != null && skin.isActive()) {
+            badge.setBackground(skin.background(badgeBg));
+        } else {
+            badge.setBackgroundResource(badgeBg);
         }
 
         ((TextView) view.findViewById(R.id.notificationTitle)).setText(title);

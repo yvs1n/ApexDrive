@@ -255,7 +255,7 @@
                     android:textColor="@color/ad_label_2"
                     android:singleLine="true"
                     android:ellipsize="end"
-                    android:text="Play something on your phone" />
+                    android:text="Play from phone or radio" />
 
                 <TextView
                     android:id="@+id/tvTrackSource"
@@ -371,12 +371,6 @@
                 android:layout_width="match_parent"
                 app:drawableStartCompat="@drawable/ic_btn_cast"
                 android:text="Open CarPlay" />
-
-            <TextView
-                android:id="@+id/tvCarPlayReadyBadge"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:visibility="gone" />
 
             <TextView
                 android:id="@+id/tvCarPlayProtocol"
