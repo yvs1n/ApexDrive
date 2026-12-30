@@ -1243,6 +1243,8 @@ public class MainActivity extends AppCompatActivity {
         new Thread(() -> {
             String text = HeadUnitReport.build(app, bt, temp);
             if (listenToCar) {
+                // Save the base report immediately before listening so it is never lost.
+                HeadUnitReport.save(app, text);
                 // The vendor apps' code shows the Bluetooth connect and car-data commands.
                 StringBuilder export = new StringBuilder();
                 java.io.File zip = HeadUnitReport.exportVendorApps(app, export);
@@ -1356,32 +1358,13 @@ public class MainActivity extends AppCompatActivity {
                 btnReset.setOnClickListener(v -> monitor.resetBaseline());
             }
 
-            if (dialog.getWindow() != null) {
-                final android.view.Window.Callback orig = dialog.getWindow().getCallback();
-                if (orig != null) {
-                    android.view.Window.Callback proxy = (android.view.Window.Callback) java.lang.reflect.Proxy.newProxyInstance(
-                            android.view.Window.Callback.class.getClassLoader(),
-                            new Class<?>[]{android.view.Window.Callback.class},
-                            (p, method, args) -> {
-                                if ("dispatchKeyEvent".equals(method.getName()) && args != null && args.length == 1
-                                        && args[0] instanceof KeyEvent) {
-                                    KeyEvent event = (KeyEvent) args[0];
-                                    monitor.recordKeyEvent(event);
-                                    if (event.getKeyCode() != KeyEvent.KEYCODE_BACK) {
-                                        // Consume hardware/media keys while testing so they don't leave the dialog.
-                                        return Boolean.TRUE;
-                                    }
-                                }
-                                try {
-                                    return method.invoke(orig, args);
-                                } catch (java.lang.reflect.InvocationTargetException e) {
-                                    throw e.getTargetException();
-                                }
-                            });
-                    dialog.getWindow().setCallback(proxy);
-                }
-            }
             monitor.start();
+        });
+
+        dialog.setOnKeyListener((d, keyCode, event) -> {
+            monitor.recordKeyEvent(event);
+            // Let Back close the dialog; consume media/hardware keys while testing.
+            return keyCode != KeyEvent.KEYCODE_BACK;
         });
 
         dialog.setOnDismissListener(d -> {
@@ -2954,6 +2937,39 @@ public class MainActivity extends AppCompatActivity {
         if (pairedDevices != null && !pairedDevices.isEmpty()) {
             if (layoutDeviceLoading != null) layoutDeviceLoading.setVisibility(View.GONE);
             renderDeviceCards(pairedDevices, deviceContainer, accentColor);
+            return;
+        }
+
+        // Topway head units manage Bluetooth on the MCU via com.tw.bt rather than Android's BluetoothAdapter.
+        if (TwCarData.isAvailable() && deviceContainer != null) {
+            cleanupDialogBtReceivers();
+            if (layoutDeviceLoading != null) layoutDeviceLoading.setVisibility(View.GONE);
+            deviceContainer.removeAllViews();
+
+            TextView tvInfo = new TextView(this);
+            tvInfo.setText("This head unit manages Bluetooth on its car module (com.tw.bt).");
+            tvInfo.setTextColor(color(R.color.ad_label_2));
+            tvInfo.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, getResources().getDimension(R.dimen.ad_text_label));
+            tvInfo.setPadding(16, 12, 16, 16);
+            tvInfo.setGravity(Gravity.CENTER);
+            deviceContainer.addView(tvInfo);
+
+            Button btnReconnect = new Button(this);
+            btnReconnect.setText("Reconnect Last Paired Phone");
+            btnReconnect.setAllCaps(false);
+            btnReconnect.setTextColor(color(R.color.ad_on_accent));
+            btnReconnect.setBackgroundColor(accentColor);
+            btnReconnect.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, getResources().getDimension(R.dimen.ad_text_label));
+            btnReconnect.setPadding(dp(20), dp(14), dp(20), dp(14));
+            btnReconnect.setOnClickListener(v -> {
+                if (btWatcher != null) btWatcher.requestTopwayReconnect();
+                notifier.show(Notifier.Kind.INFO, "Reconnecting car Bluetooth", "Asked head unit Bluetooth to reconnect");
+                if (deviceSelectorDialog != null) deviceSelectorDialog.dismiss();
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.bottomMargin = dp(8);
+            deviceContainer.addView(btnReconnect, lp);
             return;
         }
 

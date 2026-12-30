@@ -62,6 +62,7 @@ public class CarThermometerWatcher implements SensorEventListener {
     private SensorManager sensorManager;
     private Sensor tempSensor;
     private BroadcastReceiver canbusReceiver;
+    private TwCarData.LiveListener twTempListener;
     private final Handler pollHandler = new Handler(Looper.getMainLooper());
     private boolean useFahrenheit = false;
     private boolean stopped = false;
@@ -240,6 +241,25 @@ public class CarThermometerWatcher implements SensorEventListener {
         try {
             context.registerReceiver(canbusReceiver, filter);
         } catch (Exception ignored) {}
+
+        // Topway (Allwinner T3) live CANbus exterior temperature on TWUtil 0x0508 (verified from com.tw.carinfoservice).
+        if (TwCarData.isAvailable()) {
+            twTempListener = new TwCarData.LiveListener(
+                    "apexdrive-temp",
+                    new short[]{TwCarData.ID_OUTSIDE_TEMP},
+                    (id, arg1, arg2, obj) -> {
+                        if (stopped || id != (TwCarData.ID_OUTSIDE_TEMP & 0xFFFF)) return;
+                        final float c = TwCarData.parseOutsideTempCelsius(obj);
+                        if (Float.isNaN(c)) return;
+                        pollHandler.post(() -> {
+                            if (stopped) return;
+                            lastBroadcastAt = SystemClock.elapsedRealtime();
+                            foundKey = "TWUtil 0x0508";
+                            acceptVehicleValue(c);
+                        });
+                    });
+            twTempListener.start();
+        }
 
         pollCanSettings();
         checkSystemProperties();
@@ -697,6 +717,10 @@ public class CarThermometerWatcher implements SensorEventListener {
                 context.unregisterReceiver(canbusReceiver);
             } catch (Exception ignored) {}
             canbusReceiver = null;
+        }
+        if (twTempListener != null) {
+            twTempListener.stop();
+            twTempListener = null;
         }
     }
 }

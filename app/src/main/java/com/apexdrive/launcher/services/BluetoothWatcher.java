@@ -59,8 +59,23 @@ public class BluetoothWatcher {
     private static final String ACTION_A2DP_STATE = "android.bluetooth.a2dp.profile.action.CONNECTION_STATE_CHANGED";
     private static final String ACTION_HFP_STATE = "android.bluetooth.headset.profile.action.CONNECTION_STATE_CHANGED";
 
+    // Official Topway com.tw.bt (ATBluetoothService) launcher bridge verified from com.tw.bt.apk
+    public static final String ACTION_TW_BT_SEND = "com.txznet.launcher.bt.action.send";
+    public static final String ACTION_TW_BT_RECV = "com.txznet.launcher.bt.action.recv";
+    public static final int TW_BT_CMD_QUERY_STATUS = 3;
+    public static final int TW_BT_CMD_OPEN_PAIRING = 4;
+    public static final int TW_BT_CMD_TOGGLE_CONNECT = 5;
+    public static final int TW_BT_STATE_CONNECTED = 1;
+    public static final int TW_BT_STATE_DISCONNECTED = 2;
+    private static final String ACTION_TW_BT_CONNECTED_SIMPLE = "com.android.bt.connected";
+    private static final String ACTION_TW_BT_DISCONNECTED_SIMPLE = "com.android.bt.disconnected";
+    private static final String ACTION_EASYCONN_BT_CONNECTED = "net.easyconn.bt.connected";
+    private static final String ACTION_EASYCONN_BT_OPENED = "net.easyconn.bt.opened";
+
     /** Vendor head-unit broadcasts. They only trigger a re-check; they are not evidence. */
     private static final String[] VENDOR_STATE_ACTIONS = {
+            ACTION_TW_BT_RECV, ACTION_TW_BT_CONNECTED_SIMPLE, ACTION_TW_BT_DISCONNECTED_SIMPLE,
+            ACTION_EASYCONN_BT_CONNECTED, ACTION_EASYCONN_BT_OPENED,
             "com.goc.bluetooth.connected", "com.goc.bluetooth.disconnected",
             "com.android.ecar.bluetooth.connected",
             "com.syu.bt.connected", "com.syu.bt.disconnected",
@@ -106,6 +121,12 @@ public class BluetoothWatcher {
     private boolean lastConnected;
     private String lastName;
     private String lastDetail;
+
+    // Topway MCU Bluetooth state reported by com.tw.bt (ATBluetoothService)
+    private boolean twBtKnown;
+    private boolean twBtConnected;
+    private String twBtName = "";
+    private String twBtAddress = "";
 
     private volatile BluetoothDevice connectedDevice = null;
     private volatile String stateDiagnostics = "not started";
@@ -181,6 +202,7 @@ public class BluetoothWatcher {
             @Override
             public void run() {
                 evidence.clear();
+                queryTopwayBtStatus();
                 refresh("start", true);
             }
         });
@@ -270,6 +292,32 @@ public class BluetoothWatcher {
                 }
             }
             refresh(signal.name() + " state=" + state, false);
+        } else if (ACTION_TW_BT_RECV.equals(action)) {
+            int twAct = intent.getIntExtra("action", -1);
+            String btName = intent.getStringExtra("btName");
+            String btAddr = intent.getStringExtra("btAddress");
+            if (twAct == TW_BT_STATE_CONNECTED) {
+                twBtKnown = true;
+                twBtConnected = true;
+                if (btName != null && !btName.trim().isEmpty()) twBtName = btName.trim();
+                if (btAddr != null && !btAddr.trim().isEmpty()) twBtAddress = btAddr.trim();
+                addLog("com.tw.bt connected");
+                refresh("com.tw.bt connected", false);
+            } else if (twAct == TW_BT_STATE_DISCONNECTED) {
+                twBtKnown = true;
+                twBtConnected = false;
+                addLog("com.tw.bt disconnected");
+                refresh("com.tw.bt disconnected", false);
+            }
+        } else if (ACTION_TW_BT_CONNECTED_SIMPLE.equals(action) || ACTION_EASYCONN_BT_CONNECTED.equals(action)) {
+            twBtKnown = true;
+            twBtConnected = true;
+            queryTopwayBtStatus();
+            refresh("broadcast " + action, false);
+        } else if (ACTION_TW_BT_DISCONNECTED_SIMPLE.equals(action)) {
+            twBtKnown = true;
+            twBtConnected = false;
+            refresh("broadcast " + action, false);
         } else {
             // Bond change, adapter-level connection change, vendor actions: re-check only.
             refresh("broadcast " + action, false);
@@ -395,18 +443,39 @@ public class BluetoothWatcher {
         });
     }
 
+    /** Asks com.tw.bt (ATBluetoothService) to broadcast current MCU Bluetooth status. */
+    private void queryTopwayBtStatus() {
+        try {
+            Intent q = new Intent(ACTION_TW_BT_SEND);
+            q.putExtra("action", TW_BT_CMD_QUERY_STATUS);
+            context.sendBroadcast(q);
+        } catch (Exception ignored) {}
+    }
+
+    /** Asks com.tw.bt (ATBluetoothService) to auto-connect (or toggle connection) on the MCU BT chip. */
+    public void requestTopwayReconnect() {
+        try {
+            Intent i = new Intent(ACTION_TW_BT_SEND);
+            i.putExtra("action", TW_BT_CMD_TOGGLE_CONNECT);
+            context.sendBroadcast(i);
+            queryTopwayBtStatus();
+            addLog("sent com.tw.bt reconnect");
+        } catch (Exception ignored) {}
+    }
+
     /** Re-reads every per-device signal and notifies the listener if the state changed. */
     private void refresh(String reason, boolean force) {
         if (!isRunning) return;
 
-        if (bluetoothAdapter == null) {
+        if (bluetoothAdapter == null || !bluetoothAdapter.isEnabled()) {
             evidence.clear();
-            publish(reason, force, false, null, "Not Connected", "Bluetooth Not Supported", 0);
-            return;
-        }
-        if (!bluetoothAdapter.isEnabled()) {
-            evidence.clear();
-            publish(reason, force, false, null, "Not Connected", "Bluetooth Off", 0);
+            if (twBtConnected) {
+                String name = !twBtName.isEmpty() ? twBtName : "Car Bluetooth";
+                publish(reason, force, true, null, name, "Connected (Car MCU)", 0);
+                return;
+            }
+            String detail = bluetoothAdapter == null ? "Bluetooth Not Supported" : "Bluetooth Off";
+            publish(reason, force, false, null, "Not Connected", detail, 0);
             return;
         }
 
@@ -468,6 +537,9 @@ public class BluetoothWatcher {
         if (device != null) {
             publish(reason, force, true, device, getDeviceDisplayName(device),
                     BluetoothEvidence.describeProfiles(evidence.signalsFor(primary)), bondedCount);
+        } else if (twBtConnected) {
+            String name = !twBtName.isEmpty() ? twBtName : "Car Bluetooth";
+            publish(reason, force, true, null, name, "Connected (Car MCU)", bondedCount);
         } else {
             String detail = bondedCount > 0
                     ? "Ready to Connect (" + bondedCount + " Paired)"
@@ -570,7 +642,16 @@ public class BluetoothWatcher {
     }
 
     public void forceRefresh() {
-        postRefresh("forceRefresh", true);
+        Handler w = work;
+        if (isRunning && w != null) {
+            w.post(new Runnable() {
+                @Override
+                public void run() {
+                    queryTopwayBtStatus();
+                    refresh("forceRefresh", true);
+                }
+            });
+        }
     }
 
     public void checkCurrentState() {
@@ -764,6 +845,9 @@ public class BluetoothWatcher {
         if (target == null) return;
         String address = target.getAddress();
         String name = (target.getName() != null) ? target.getName() : "";
+
+        // Verified Topway com.tw.bt auto-connect command
+        requestTopwayReconnect();
 
         String[] actions = {
                 "com.allwinner.bt.connect",

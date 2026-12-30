@@ -164,8 +164,11 @@ public final class CarButtonMonitor {
 
             emittedCount++;
             boolean brandNewId = (idleVals == null);
-            return String.format(Locale.US, "[+%05.2fs] TWUtil 0x%04x%s %s",
-                    (nowMs - baselineStartMs) / 1000.0, id, brandNewId ? " (NEW ID)" : " (CHANGED)", payload);
+            String tag = TwCarData.labelForId(id);
+            String tagPart = tag.isEmpty() ? "" : " [" + tag + "]";
+            return String.format(Locale.US, "[+%05.2fs] TWUtil 0x%04x%s%s %s",
+                    (nowMs - baselineStartMs) / 1000.0, id & 0xFFFF, tagPart,
+                    brandNewId ? " (NEW ID)" : " (CHANGED)", payload);
         }
 
         public synchronized int getIdleIdCount() {
@@ -359,9 +362,10 @@ public final class CarButtonMonitor {
             @Override
             public void handleMessage(Message msg) {
                 if (!running) return;
+                int id = msg.what & 0xFFFF;
                 String payload = msg.arg1 + "," + msg.arg2
                         + (msg.obj != null ? "," + TwCarData.describe(msg.obj) : "");
-                String delta = twFilter.accept(msg.what, payload, SystemClock.elapsedRealtime());
+                String delta = twFilter.accept(id, payload, SystemClock.elapsedRealtime());
                 if (delta != null) {
                     appendEvent(delta);
                     mainHandler.post(CarButtonMonitor.this::notifyUi);
@@ -372,15 +376,22 @@ public final class CarButtonMonitor {
             try {
                 Class<?> c = Class.forName(TW_CLASS);
                 Object tw = c.getConstructor().newInstance();
-                short[] ids = new short[0x10000];
-                for (int i = 0; i < ids.length; i++) ids[i] = (short) i;
-                Object opened = c.getMethod("open", short[].class).invoke(tw, (Object) ids);
+                // Use the exact 20 verified Topway IDs (passing 65536 overflows native JNI!).
+                Object opened = c.getMethod("open", short[].class).invoke(tw, (Object) TwCarData.BUTTON_TEST_IDS.clone());
+                if (!(opened instanceof Integer) || ((Integer) opened) != 0) {
+                    twOpenOk = false;
+                    twOpenStatus = "open returned " + opened;
+                    appendEvent(formatTime(SystemClock.elapsedRealtime()) + " TWUtil " + twOpenStatus);
+                    mainHandler.post(this::notifyUi);
+                    return;
+                }
                 if (!running) {
                     invokeQuietly(tw, "close", new Class<?>[0]);
                     return;
                 }
-                c.getMethod("addHandler", String.class, Handler.class).invoke(tw, HANDLER_TAG, twHandler);
+                // Follow exact vendor sequence: open -> start -> addHandler
                 c.getMethod("start").invoke(tw);
+                c.getMethod("addHandler", String.class, Handler.class).invoke(tw, HANDLER_TAG, twHandler);
                 if (!running) {
                     invokeQuietly(tw, "removeHandler", new Class<?>[]{String.class}, HANDLER_TAG);
                     invokeQuietly(tw, "stop", new Class<?>[0]);
@@ -389,7 +400,7 @@ public final class CarButtonMonitor {
                 }
                 twInstance = tw;
                 twOpenOk = true;
-                twOpenStatus = "open=" + opened;
+                twOpenStatus = "open=0 (ids=" + TwCarData.BUTTON_TEST_IDS.length + ")";
             } catch (Throwable t) {
                 Throwable cause = t.getCause() != null ? t.getCause() : t;
                 twOpenOk = false;
