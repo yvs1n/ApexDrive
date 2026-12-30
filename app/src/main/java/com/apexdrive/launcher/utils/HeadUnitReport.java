@@ -40,7 +40,7 @@ public final class HeadUnitReport {
     /** Properties and package names worth reading; the rest is AOSP noise. */
     private static final Pattern INTERESTING = Pattern.compile(
             "(?i).*(can|temp|bt|blue|car|mcu|fyt|syu|hct|goc|zlink|tlink|carplay|link|radio|vendor|tw|zj|rw\\.|"
-                    + "ro\\.product|ro\\.build\\.(display|version\\.incremental)|ro\\.board|ro\\.hardware|"
+                    + "swc|hvac|aircon|ro\\.product|ro\\.build\\.(display|version\\.incremental)|ro\\.board|ro\\.hardware|"
                     + "persist\\.sys|sys\\.).*");
     private static final Pattern SECRET = Pattern.compile(
             "(?i).*(pass|pwd|token|secret|key|imei|serial|ssid|android_id|account|gsf|adid).*");
@@ -80,6 +80,9 @@ public final class HeadUnitReport {
         section(sb, "Sensors");
         appendSensors(sb, context);
 
+        section(sb, "Input devices");
+        sb.append(readInputDevices());
+
         section(sb, "Vendor classes");
         appendVendorClasses(sb);
 
@@ -102,30 +105,44 @@ public final class HeadUnitReport {
     }
 
     /**
-     * Vendor apps whose code shows how the head unit connects phones and passes car data
-     * (TW units: Bluetooth, car info, core services and the status bar that shows the
-     * outside temperature). Only these packages are copied, never user apps.
+     * Vendor apps whose code shows how the head unit connects phones, tunes FM radio, handles
+     * steering-wheel/bezel buttons, and passes CAN car data. In addition to this explicit list,
+     * {@link #exportVendorApps} automatically includes any installed {@code com.tw.*} package
+     * up to {@link #MAX_AUTO_EXPORT_BYTES} so no Topway hardware APK is missed in one capture.
      */
     private static final String[] EXPORT_PACKAGES = {
-            "com.tw.bt", "com.tw.carinfoservice", "com.tw.car", "com.tw.service", "com.tw.core",
-            "com.tw.coreservice", "com.android.systemui", "com.dofun.variety"
+            "com.tw.bt", "com.tw.radio", "com.tw.carinfoservice", "com.tw.car", "com.tw.service",
+            "com.tw.core", "com.tw.coreservice", "com.tw.swc", "com.tw.keystudy", "com.tw.canbus",
+            "com.tw.carsettings", "com.tw.mcu", "com.tw.eq", "com.tw.music",
+            "com.android.systemui", "com.dofun.variety"
     };
+    private static final long MAX_AUTO_EXPORT_BYTES = 25L * 1024L * 1024L;
     public static final String EXPORT_ZIP = "vendor-apps.zip";
 
     /**
-     * Copies the APK files of {@link #EXPORT_PACKAGES} that are installed into one zip in the
-     * app's folder, so they can be taken off the head unit with its file manager.
-     * Blocks; call from a worker thread. Returns the zip, or null when nothing was copied.
+     * Copies the APK files of {@link #EXPORT_PACKAGES} and any installed {@code com.tw.*} vendor
+     * packages into one zip in the app's folder, so they can be taken off the head unit with its
+     * file manager. Blocks; call from a worker thread. Returns the zip, or null when nothing was copied.
      */
     public static File exportVendorApps(Context context, StringBuilder log) {
         File dir = context.getExternalFilesDir(null);
         if (dir == null) dir = context.getFilesDir();
         File zip = new File(dir, EXPORT_ZIP);
         PackageManager pm = context.getPackageManager();
+        java.util.LinkedHashSet<String> targets = new java.util.LinkedHashSet<>();
+        Collections.addAll(targets, EXPORT_PACKAGES);
+        try {
+            for (ApplicationInfo installed : pm.getInstalledApplications(0)) {
+                if (installed.packageName != null && installed.packageName.startsWith("com.tw.")) {
+                    targets.add(installed.packageName);
+                }
+            }
+        } catch (Exception ignored) {}
+
         int copied = 0;
         byte[] buf = new byte[64 * 1024];
         try (java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(new FileOutputStream(zip))) {
-            for (String pkg : EXPORT_PACKAGES) {
+            for (String pkg : targets) {
                 ApplicationInfo ai;
                 try {
                     ai = pm.getApplicationInfo(pkg, 0);
@@ -137,6 +154,10 @@ public final class HeadUnitReport {
                 if (ai.splitSourceDirs != null) Collections.addAll(paths, ai.splitSourceDirs);
                 for (int i = 0; i < paths.size(); i++) {
                     File apk = new File(paths.get(i));
+                    if (apk.length() > MAX_AUTO_EXPORT_BYTES) {
+                        log.append(pkg).append(" skipped (").append(apk.length() / (1024 * 1024)).append(" MB)\n");
+                        continue;
+                    }
                     try (java.io.InputStream in = new java.io.FileInputStream(apk)) {
                         out.putNextEntry(new java.util.zip.ZipEntry(pkg + (i == 0 ? "" : "-split" + i) + ".apk"));
                         int n;
@@ -158,6 +179,23 @@ public final class HeadUnitReport {
             return null;
         }
         return zip;
+    }
+
+    /** Hardware input devices registered in Linux (shows steering-wheel / panel key drivers). */
+    public static String readInputDevices() {
+        File f = new File("/proc/bus/input/devices");
+        StringBuilder sb = new StringBuilder();
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(new java.io.FileInputStream(f)))) {
+            String line;
+            while ((line = r.readLine()) != null) {
+                if (line.startsWith("I:") || line.startsWith("N:") || line.startsWith("H:") || line.startsWith("B: KEY=")) {
+                    sb.append(line).append('\n');
+                }
+            }
+        } catch (Exception e) {
+            return "not readable: " + e.getClass().getSimpleName() + "\n";
+        }
+        return sb.length() == 0 ? "(none)\n" : sb.toString();
     }
 
     private static void section(StringBuilder sb, String title) {

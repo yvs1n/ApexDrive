@@ -27,6 +27,14 @@ public final class WallpaperStore {
         return file(context).exists();
     }
 
+    /** Deletes the saved custom wallpaper image (used by Safe Mode recovery). */
+    public static void delete(Context context) {
+        try {
+            File f = file(context);
+            if (f.exists()) f.delete();
+        } catch (Exception ignored) {}
+    }
+
     /** Reads, scales and crops the picked image to width x height and saves it. */
     public static boolean save(Context context, Uri uri, int width, int height) {
         try {

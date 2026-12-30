@@ -47,6 +47,8 @@ import androidx.core.content.ContextCompat;
 import androidx.core.widget.ImageViewCompat;
 import com.apexdrive.launcher.ui.Skin;
 import com.apexdrive.launcher.utils.AboutInfo;
+import com.apexdrive.launcher.utils.AppPickerList;
+import com.apexdrive.launcher.utils.BootGuard;
 import com.apexdrive.launcher.utils.HomeTiles;
 import com.apexdrive.launcher.utils.Look;
 import com.apexdrive.launcher.utils.WallpaperStore;
@@ -54,6 +56,7 @@ import com.apexdrive.launcher.utils.WallpaperStore;
 import com.apexdrive.launcher.adapters.AppsGridAdapter;
 import com.apexdrive.launcher.models.AppInfo;
 import com.apexdrive.launcher.services.BluetoothWatcher;
+import com.apexdrive.launcher.services.CarButtonMonitor;
 import com.apexdrive.launcher.services.CarPlayLink;
 import com.apexdrive.launcher.services.CarThermometerWatcher;
 import com.apexdrive.launcher.services.TwCarData;
@@ -122,7 +125,12 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvNavHeadingBig, tvNavAccuracy, tvNavTripDist, tvNavTripDuration;
 
     private Notifier notifier;
+    private BootGuard bootGuard;
+    private boolean inSafeMode = false;
     private final Handler clockHandler = new Handler(Looper.getMainLooper());
+    private Runnable clockTick;
+    private CarButtonMonitor activeButtonMonitor;
+    private final java.util.concurrent.ExecutorService bgExecutor = java.util.concurrent.Executors.newSingleThreadExecutor();
 
     private BroadcastReceiver dialogBtReceiver;
     private final Handler dialogPollHandler = new Handler(Looper.getMainLooper());
@@ -130,40 +138,155 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        appliedNight = isNightTheme();
-        AppCompatDelegate.setDefaultNightMode(appliedNight ? AppCompatDelegate.MODE_NIGHT_YES : AppCompatDelegate.MODE_NIGHT_NO);
-        prefHelper = new PreferenceHelper(this);
-        // Installed before AppCompat's own factory, which it wraps: views follow Settings > Look as they are inflated.
-        skin = new Skin(this, getDelegate(), prefHelper.getLook(isNightTheme()));
-        androidx.core.view.LayoutInflaterCompat.setFactory2(getLayoutInflater(), skin);
-        super.onCreate(savedInstanceState);
-        makeFullScreen();
-
-        setContentView(R.layout.activity_main);
-        notifier = new Notifier(this);
-        notifier.setSkin(skin);
-        initViews();
-        applyLook(false);
-        initNavigation();
-        initClock();
-        checkPermissions();
-        initTelemetry();
-        initBluetooth();
-        initCarThermometer();
-        initMediaReceiver();
-
-        android.content.SharedPreferences display = getSharedPreferences("ad_display", MODE_PRIVATE);
-        int restoreTab = display.getInt("reopen_tab", -1);
-        if (display.getBoolean("reopen_settings", false)) {
-            restoreTab = SCREEN_SETUP;
+        bootGuard = new BootGuard(this);
+        if (bootGuard.onLaunchStart(android.os.SystemClock.elapsedRealtime())) {
+            super.onCreate(savedInstanceState);
+            inSafeMode = true;
+            try {
+                new PreferenceHelper(this).resetLook();
+                WallpaperStore.delete(this);
+            } catch (Throwable ignored) {}
+            showSafeModeScreen();
+            return;
         }
-        display.edit().remove("reopen_settings").remove("reopen_tab").apply();
-        if (restoreTab >= SCREEN_DASH && restoreTab <= SCREEN_SETUP && restoreTab != SCREEN_DASH) {
-            showView(screen(restoreTab), railButtonFor(restoreTab));
-        } else {
-            showView(viewDash, railBtnDash);
+
+        try {
+            appliedNight = isNightTheme();
+            AppCompatDelegate.setDefaultNightMode(appliedNight ? AppCompatDelegate.MODE_NIGHT_YES : AppCompatDelegate.MODE_NIGHT_NO);
+            prefHelper = new PreferenceHelper(this);
+            // Installed before AppCompat's own factory, which it wraps: views follow Settings > Look as they are inflated.
+            skin = new Skin(this, getDelegate(), prefHelper.getLook(isNightTheme()));
+            androidx.core.view.LayoutInflaterCompat.setFactory2(getLayoutInflater(), skin);
+            super.onCreate(savedInstanceState);
+            makeFullScreen();
+
+            setContentView(R.layout.activity_main);
+            notifier = new Notifier(this);
+            notifier.setSkin(skin);
+            initViews();
+            applyLook(false);
+            initNavigation();
+            initClock();
+            checkPermissions();
+            initTelemetry();
+            initBluetooth();
+            initCarThermometer();
+            initMediaReceiver();
+
+            android.content.SharedPreferences display = getSharedPreferences("ad_display", MODE_PRIVATE);
+            int restoreTab = display.getInt("reopen_tab", -1);
+            if (display.getBoolean("reopen_settings", false)) {
+                restoreTab = SCREEN_SETUP;
+            }
+            display.edit().remove("reopen_settings").remove("reopen_tab").apply();
+            if (restoreTab >= SCREEN_DASH && restoreTab <= SCREEN_SETUP && restoreTab != SCREEN_DASH) {
+                showView(screen(restoreTab), railButtonFor(restoreTab));
+            } else {
+                showView(viewDash, railBtnDash);
+            }
+            buildRemainingScreensWhenIdle();
+            getWindow().getDecorView().post(() -> {
+                if (!isFinishing() && !inSafeMode && bootGuard != null) {
+                    bootGuard.onLaunchStable();
+                }
+            });
+        } catch (Throwable t) {
+            bootGuard.recordStartupError(t);
+            throw t;
         }
-        buildRemainingScreensWhenIdle();
+    }
+
+    /**
+     * Minimal dependency-free recovery UI shown if ApexDrive crashes 3 times in 60 seconds while
+     * starting as the HOME launcher, so the head unit can never be locked in a crash loop (B-02).
+     */
+    private void showSafeModeScreen() {
+        int pad = Math.round(24 * getResources().getDisplayMetrics().density);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setGravity(Gravity.CENTER_VERTICAL);
+        root.setBackgroundColor(0xFF0B0E12);
+        root.setPadding(pad * 2, pad, pad * 2, pad);
+
+        TextView title = new TextView(this);
+        title.setText("ApexDrive Safe Mode");
+        title.setTextColor(0xFF45C4D8);
+        title.setTextSize(28);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        root.addView(title);
+
+        String lastErr = bootGuard != null ? bootGuard.getLastError() : "";
+        TextView msg = new TextView(this);
+        msg.setText("ApexDrive crashed " + BootGuard.CRASH_THRESHOLD
+                + " times while starting. Look and custom wallpaper settings have been reset to defaults."
+                + (!lastErr.isEmpty() ? "\n\nLast error: " + lastErr : ""));
+        msg.setTextColor(0xFFE4E8EC);
+        msg.setTextSize(18);
+        LinearLayout.LayoutParams msgLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        msgLp.topMargin = pad / 2;
+        msgLp.bottomMargin = pad;
+        root.addView(msg, msgLp);
+
+        LinearLayout buttons = new LinearLayout(this);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+
+        Button btnRestart = safeModeButton("Restart ApexDrive", 0xFF45C4D8, 0xFF03181C);
+        btnRestart.setOnClickListener(v -> {
+            if (bootGuard != null) bootGuard.reset();
+            recreate();
+        });
+        buttons.addView(btnRestart, safeModeBtnLp(0));
+
+        Button btnSettings = safeModeButton("Open Android Settings", 0xFF1E232B, 0xFFFFFFFF);
+        btnSettings.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (Exception ignored) {}
+        });
+        buttons.addView(btnSettings, safeModeBtnLp(pad / 2));
+
+        Button btnHome = safeModeButton("Switch Home App", 0xFF1E232B, 0xFFFFFFFF);
+        btnHome.setOnClickListener(v -> {
+            List<Intent> fallbacks = new ArrayList<>();
+            fallbacks.add(new Intent(Settings.ACTION_HOME_SETTINGS));
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                fallbacks.add(new Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS));
+            }
+            fallbacks.add(new Intent(Settings.ACTION_SETTINGS));
+            for (Intent intent : fallbacks) {
+                try {
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    if (intent.resolveActivity(getPackageManager()) != null) {
+                        startActivity(intent);
+                        return;
+                    }
+                } catch (Exception ignored) {}
+            }
+        });
+        buttons.addView(btnHome, safeModeBtnLp(pad / 2));
+
+        root.addView(buttons);
+        setContentView(root);
+    }
+
+    private Button safeModeButton(String label, int bgColor, int fgColor) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setTextColor(fgColor);
+        b.setTextSize(18);
+        b.setAllCaps(false);
+        b.setBackgroundColor(bgColor);
+        int hp = Math.round(16 * getResources().getDisplayMetrics().density);
+        b.setPadding(hp, hp, hp, hp);
+        return b;
+    }
+
+    private LinearLayout.LayoutParams safeModeBtnLp(int startMargin) {
+        int h = Math.round(64 * getResources().getDisplayMetrics().density);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, h, 1f);
+        lp.setMarginStart(startMargin);
+        return lp;
     }
 
     private void makeFullScreen() {
@@ -181,7 +304,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) {
+        if (hasFocus && !inSafeMode) {
             makeFullScreen();
         }
     }
@@ -189,6 +312,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        if (inSafeMode) return;
         makeFullScreen();
         if (currentActiveRailBtn != railBtnDash) {
             showView(viewDash, railBtnDash);
@@ -197,6 +321,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     public void onBackPressed() {
+        if (inSafeMode) return;
         if (currentActiveRailBtn != railBtnDash) {
             showView(viewDash, railBtnDash);
         }
@@ -899,6 +1024,7 @@ public class MainActivity extends AppCompatActivity {
             getSharedPreferences("ad_display", MODE_PRIVATE).edit().putBoolean("clock_24", !is24HourClock()).apply();
             swClock.setChecked(is24HourClock());
             updateClockDetail();
+            rescheduleClockTick();
         });
 
         // Advanced
@@ -916,6 +1042,7 @@ public class MainActivity extends AppCompatActivity {
             recreate();
         });
         onSettingsRow("rowSetReport", this::showHeadUnitReport);
+        onSettingsRow("rowSetButtonTest", this::showButtonTestDialog);
         // About is filled by refreshAbout() each time it is opened.
     }
 
@@ -1109,7 +1236,7 @@ public class MainActivity extends AppCompatActivity {
     /** @param listenToCar also record the TW car-data messages for 20 s (TW head units only) */
     private void showHeadUnitReport(final boolean listenToCar) {
         notifier.show(Notifier.Kind.INFO, "Making the report",
-                listenToCar ? "Listening to the car for 20 seconds" : "This takes a few seconds");
+                listenToCar ? "Listening 20s — wait 3s, then press car buttons" : "This takes a few seconds");
         final String bt = btWatcher != null ? btWatcher.getDiagnostics() : "Bluetooth watcher not running\n";
         final String temp = thermometerWatcher != null ? thermometerWatcher.getDiagnostics() : "Thermometer not running\n";
         final Context app = getApplicationContext();
@@ -1161,6 +1288,112 @@ public class MainActivity extends AppCompatActivity {
         }, "HeadUnitReport").start();
     }
 
+    private void showButtonTestDialog() {
+        if (isFinishing()) return;
+        if (activeButtonMonitor != null) {
+            activeButtonMonitor.stop();
+            activeButtonMonitor = null;
+        }
+
+        int pad = dp(16);
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(pad, pad, pad, pad / 2);
+
+        TextView tvStatus = new TextView(this);
+        tvStatus.setText("Starting button & MCU monitor...");
+        tvStatus.setTextSize(15);
+        tvStatus.setTypeface(Typeface.DEFAULT_BOLD);
+        layout.addView(tvStatus);
+
+        TextView tvLog = new TextView(this);
+        tvLog.setTypeface(Typeface.MONOSPACE);
+        tvLog.setTextSize(12);
+        tvLog.setTextIsSelectable(true);
+        tvLog.setPadding(pad / 2, pad / 2, pad / 2, pad / 2);
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        LinearLayout.LayoutParams scrollLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(260));
+        scrollLp.topMargin = dp(10);
+        scroll.setLayoutParams(scrollLp);
+        scroll.addView(tvLog);
+        layout.addView(scroll);
+
+        final CarButtonMonitor monitor = new CarButtonMonitor(this, (statusLine, liveLog) -> {
+            if (isFinishing()) return;
+            tvStatus.setText(statusLine);
+            tvLog.setText(liveLog);
+        });
+        activeButtonMonitor = monitor;
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Test car buttons (live)")
+                .setView(layout)
+                .setPositiveButton("Save report", null)
+                .setNeutralButton("Reset 3s baseline", null)
+                .setNegativeButton("Close", (d, w) -> {
+                    java.io.File saved = monitor.saveReport();
+                    if (saved != null) {
+                        notifier.show(Notifier.Kind.OK, "Button report saved", saved.getName());
+                    }
+                })
+                .create();
+
+        dialog.setOnShowListener(d -> {
+            Button btnSave = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            if (btnSave != null) {
+                btnSave.setOnClickListener(v -> {
+                    java.io.File saved = monitor.saveReport();
+                    if (saved != null) {
+                        notifier.show(Notifier.Kind.OK, "Saved " + saved.getName(), saved.getAbsolutePath());
+                    } else {
+                        notifier.show(Notifier.Kind.ALERT, "Could not save button report");
+                    }
+                });
+            }
+            Button btnReset = dialog.getButton(AlertDialog.BUTTON_NEUTRAL);
+            if (btnReset != null) {
+                btnReset.setOnClickListener(v -> monitor.resetBaseline());
+            }
+
+            if (dialog.getWindow() != null) {
+                final android.view.Window.Callback orig = dialog.getWindow().getCallback();
+                if (orig != null) {
+                    android.view.Window.Callback proxy = (android.view.Window.Callback) java.lang.reflect.Proxy.newProxyInstance(
+                            android.view.Window.Callback.class.getClassLoader(),
+                            new Class<?>[]{android.view.Window.Callback.class},
+                            (p, method, args) -> {
+                                if ("dispatchKeyEvent".equals(method.getName()) && args != null && args.length == 1
+                                        && args[0] instanceof KeyEvent) {
+                                    KeyEvent event = (KeyEvent) args[0];
+                                    monitor.recordKeyEvent(event);
+                                    if (event.getKeyCode() != KeyEvent.KEYCODE_BACK) {
+                                        // Consume hardware/media keys while testing so they don't leave the dialog.
+                                        return Boolean.TRUE;
+                                    }
+                                }
+                                try {
+                                    return method.invoke(orig, args);
+                                } catch (java.lang.reflect.InvocationTargetException e) {
+                                    throw e.getTargetException();
+                                }
+                            });
+                    dialog.getWindow().setCallback(proxy);
+                }
+            }
+            monitor.start();
+        });
+
+        dialog.setOnDismissListener(d -> {
+            monitor.stop();
+            if (activeButtonMonitor == monitor) {
+                activeButtonMonitor = null;
+            }
+        });
+
+        dialog.show();
+    }
+
     private void openFactorySettings() {
         new AlertDialog.Builder(this)
                 .setTitle("Open factory settings?")
@@ -1175,7 +1408,11 @@ public class MainActivity extends AppCompatActivity {
                     for (String pkg : factoryIntents) {
                         if (launchAppPackage(pkg)) return;
                     }
-                    startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    try {
+                        startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    } catch (Exception e) {
+                        notifier.show(Notifier.Kind.ALERT, "Can't open Android settings");
+                    }
                 })
                 .setNegativeButton("Cancel", null)
                 .show();
@@ -1206,7 +1443,6 @@ public class MainActivity extends AppCompatActivity {
         String[] btPackages = {
                 "com.tw.bt",
                 "com.allwinner.bluetooth",
-                "com.allwinner.radio",
                 "com.goc.bluetooth",
                 "com.android.ecar",
                 "com.microntek.bluetooth",
@@ -1257,41 +1493,63 @@ public class MainActivity extends AppCompatActivity {
         return null;
     }
 
-    private void showCarPlayPicker() {
-        final List<AppInfo> apps = loadInstalledApps();
-        List<String> names = new ArrayList<>();
-        final List<String> packages = new ArrayList<>();
+    private interface AppPickerCallback {
+        void onSelected(String packageName, String cleanName);
+    }
 
-        names.add("DiPlay (Open-Source)");
-        packages.add("com.shihab.diplay");
-
-        names.add("TLink / Zlink 5.3 (Factory)");
-        packages.add("com.zjinnova.zlink");
-
-        names.add("Zlink (Default)");
-        packages.add("com.zlink.carplay");
-
-        names.add("SpeedPlay");
-        packages.add("com.speedplay.carplay");
-
-        names.add("AutoKit");
-        packages.add("cn.manstep.phonemirrorbox");
-
-        for (AppInfo app : apps) {
-            if (!packages.contains(app.getPackageName())) {
-                names.add(app.getLabel() + " (" + app.getPackageName() + ")");
-                packages.add(app.getPackageName());
-            }
-        }
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("Select CarPlay / Phone Bridge App");
-        builder.setItems(names.toArray(new String[0]), (dialog, which) -> {
-            String selectedPkg = packages.get(which);
-            String selectedName = names.get(which).split(" \\(")[0];
-            saveCarPlayApp(selectedPkg, selectedName);
+    /**
+     * Loads launcher app names off the main thread (skipping icon decoding) and displays an
+     * AlertDialog with installed apps listed ahead of uninstalled presets (B-07).
+     */
+    private void showAppPickerDialog(final String title, final List<AppPickerList.Entry> knownPresets,
+                                     final AppPickerCallback onSelected) {
+        final Context appCtx = getApplicationContext();
+        final String selfPkg = getPackageName();
+        if (bgExecutor.isShutdown()) return;
+        bgExecutor.execute(() -> {
+            List<AppPickerList.Entry> installed = loadInstalledAppLabels(appCtx, selfPkg);
+            final List<AppPickerList.Item> items = AppPickerList.build(knownPresets, installed);
+            final String[] labels = AppPickerList.displayLabels(items);
+            runOnUiThread(() -> {
+                if (isFinishing()) return;
+                new AlertDialog.Builder(this)
+                        .setTitle(title)
+                        .setItems(labels, (dialog, which) -> {
+                            AppPickerList.Item picked = items.get(which);
+                            onSelected.onSelected(picked.packageName, picked.cleanName);
+                        })
+                        .show();
+            });
         });
-        builder.show();
+    }
+
+    private static List<AppPickerList.Entry> loadInstalledAppLabels(Context context, String selfPkg) {
+        List<AppPickerList.Entry> list = new ArrayList<>();
+        try {
+            PackageManager pm = context.getPackageManager();
+            Intent intent = new Intent(Intent.ACTION_MAIN, null);
+            intent.addCategory(Intent.CATEGORY_LAUNCHER);
+            List<ResolveInfo> resolved = pm.queryIntentActivities(intent, 0);
+            if (resolved != null) {
+                for (ResolveInfo ri : resolved) {
+                    String pkg = ri.activityInfo.packageName;
+                    if (pkg.equals(selfPkg)) continue;
+                    String label = String.valueOf(ri.loadLabel(pm));
+                    list.add(new AppPickerList.Entry(label, pkg));
+                }
+            }
+        } catch (Exception ignored) {}
+        return list;
+    }
+
+    private void showCarPlayPicker() {
+        List<AppPickerList.Entry> known = new ArrayList<>();
+        known.add(new AppPickerList.Entry("DiPlay (Open-Source)", "com.shihab.diplay"));
+        known.add(new AppPickerList.Entry("TLink / Zlink 5.3 (Factory)", "com.zjinnova.zlink"));
+        known.add(new AppPickerList.Entry("Zlink (Default)", "com.zlink.carplay"));
+        known.add(new AppPickerList.Entry("SpeedPlay", "com.speedplay.carplay"));
+        known.add(new AppPickerList.Entry("AutoKit", "cn.manstep.phonemirrorbox"));
+        showAppPickerDialog("Select CarPlay / Phone Bridge App", known, this::saveCarPlayApp);
     }
 
     private void saveCarPlayApp(String pkg, String name) {
@@ -1307,48 +1565,15 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showRadioPicker() {
-        final List<AppInfo> apps = loadInstalledApps();
-        List<String> names = new ArrayList<>();
-        final List<String> packages = new ArrayList<>();
-
-        String[] known = {
-                "Radio (com.tw.radio)",
-                "Allwinner Radio (com.allwinner.radio)",
-                "SYU Radio (com.syu.radio)",
-                "TopWay Radio (com.ts.radio)",
-                "Microntek Radio (com.microntek.radio)",
-                "Android Radio Tuner (com.android.radio)",
-                "Car FM Tuner (com.car.radio)"
-        };
-        String[] knownPkgs = {
-                "com.tw.radio",
-                "com.allwinner.radio",
-                "com.syu.radio",
-                "com.ts.radio",
-                "com.microntek.radio",
-                "com.android.radio",
-                "com.car.radio"
-        };
-        for (int i = 0; i < known.length; i++) {
-            names.add(known[i]);
-            packages.add(knownPkgs[i]);
-        }
-
-        for (AppInfo app : apps) {
-            if (!packages.contains(app.getPackageName())) {
-                names.add(app.getLabel() + " (" + app.getPackageName() + ")");
-                packages.add(app.getPackageName());
-            }
-        }
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("Select Radio Tuner App");
-        builder.setItems(names.toArray(new String[0]), (dialog, which) -> {
-            String selectedPkg = packages.get(which);
-            String selectedName = names.get(which).split(" \\(")[0];
-            saveRadioApp(selectedPkg, selectedName);
-        });
-        builder.show();
+        List<AppPickerList.Entry> known = new ArrayList<>();
+        known.add(new AppPickerList.Entry("Radio", "com.tw.radio"));
+        known.add(new AppPickerList.Entry("Allwinner Radio", "com.allwinner.radio"));
+        known.add(new AppPickerList.Entry("SYU Radio", "com.syu.radio"));
+        known.add(new AppPickerList.Entry("TopWay Radio", "com.ts.radio"));
+        known.add(new AppPickerList.Entry("Microntek Radio", "com.microntek.radio"));
+        known.add(new AppPickerList.Entry("Android Radio Tuner", "com.android.radio"));
+        known.add(new AppPickerList.Entry("Car FM Tuner", "com.car.radio"));
+        showAppPickerDialog("Select Radio Tuner App", known, this::saveRadioApp);
     }
 
     private void saveRadioApp(String pkg, String name) {
@@ -1384,50 +1609,16 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showMapPicker() {
-        final List<AppInfo> apps = loadInstalledApps();
-        List<String> names = new ArrayList<>();
-        final List<String> packages = new ArrayList<>();
-
-        String[] known = {
-                "OsmAnd+ Offline (net.osmand.plus)",
-                "OsmAnd Standard (net.osmand)",
-                "Organic Maps Offline (app.organicmaps)",
-                "Maps.Me Offline (com.mapswithme.maps.pro)",
-                "HERE WeGo Offline (com.here.app.maps)",
-                "2GIS Navigation (ru.dublgis.dgismobile)",
-                "Google Maps (com.google.android.apps.maps)",
-                "Waze (com.waze)"
-        };
-        String[] knownPkgs = {
-                "net.osmand.plus",
-                "net.osmand",
-                "app.organicmaps",
-                "com.mapswithme.maps.pro",
-                "com.here.app.maps",
-                "ru.dublgis.dgismobile",
-                "com.google.android.apps.maps",
-                "com.waze"
-        };
-        for (int i = 0; i < known.length; i++) {
-            names.add(known[i]);
-            packages.add(knownPkgs[i]);
-        }
-
-        for (AppInfo app : apps) {
-            if (!packages.contains(app.getPackageName())) {
-                names.add(app.getLabel() + " (" + app.getPackageName() + ")");
-                packages.add(app.getPackageName());
-            }
-        }
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("Select Navigation Map Engine");
-        builder.setItems(names.toArray(new String[0]), (dialog, which) -> {
-            String selectedPkg = packages.get(which);
-            String selectedName = names.get(which).split(" \\(")[0];
-            saveMapApp(selectedPkg, selectedName);
-        });
-        builder.show();
+        List<AppPickerList.Entry> known = new ArrayList<>();
+        known.add(new AppPickerList.Entry("OsmAnd+ Offline", "net.osmand.plus"));
+        known.add(new AppPickerList.Entry("OsmAnd Standard", "net.osmand"));
+        known.add(new AppPickerList.Entry("Organic Maps Offline", "app.organicmaps"));
+        known.add(new AppPickerList.Entry("Maps.Me Offline", "com.mapswithme.maps.pro"));
+        known.add(new AppPickerList.Entry("HERE WeGo Offline", "com.here.app.maps"));
+        known.add(new AppPickerList.Entry("2GIS Navigation", "ru.dublgis.dgismobile"));
+        known.add(new AppPickerList.Entry("Google Maps", "com.google.android.apps.maps"));
+        known.add(new AppPickerList.Entry("Waze", "com.waze"));
+        showAppPickerDialog("Select Navigation Map Engine", known, this::saveMapApp);
     }
 
     private void saveMapApp(String pkg, String name) {
@@ -1465,7 +1656,6 @@ public class MainActivity extends AppCompatActivity {
                 "cn.flyaudio.radio",
                 "com.roadrover.radio",
                 "com.chaochuang.radio",
-                "com.tw.radio",
                 "com.t3.radio",
                 "com.dingwei.radio"
         };
@@ -1769,6 +1959,7 @@ public class MainActivity extends AppCompatActivity {
                 Look.clockSp(prefHelper.getClockSize()), getResources().getDisplayMetrics());
         tvClock.setTag(R.id.skin_text_px, px);
         tvClock.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px * skin.look().textScale());
+        rescheduleClockTick();
     }
 
     private static void setShown(View v, boolean shown) {
@@ -2233,17 +2424,32 @@ public class MainActivity extends AppCompatActivity {
         final SimpleDateFormat sdf12 = new SimpleDateFormat("h:mm a", Locale.getDefault());
         final SimpleDateFormat sdf24s = new SimpleDateFormat("H:mm:ss", Locale.getDefault());
         final SimpleDateFormat sdf12s = new SimpleDateFormat("h:mm:ss a", Locale.getDefault());
-        clockHandler.post(new Runnable() {
+        clockTick = new Runnable() {
             @Override
             public void run() {
+                if (tvClock == null) return;
                 boolean h24 = is24HourClock();
                 long now = System.currentTimeMillis();
                 tvClock.setText((clockSeconds ? (h24 ? sdf24s : sdf12s) : (h24 ? sdf24 : sdf12)).format(new Date(now)));
-                if (now % 60000 < 1000) checkAutoTheme(); // once a minute
-                // Tick just after each new second so seconds never skip.
-                clockHandler.postDelayed(this, 1000 - now % 1000 + 5);
+                if (!clockSeconds || now % 60000 < 1000) checkAutoTheme();
+                if (activityResumed) {
+                    // Tick every second only when seconds are shown; otherwise align to the next minute (B-04).
+                    long delay = clockSeconds ? (1000L - now % 1000L + 10L) : (60_000L - now % 60_000L + 25L);
+                    clockHandler.postDelayed(this, delay);
+                }
             }
-        });
+        };
+        clockTick.run();
+    }
+
+    private void rescheduleClockTick() {
+        if (clockTick == null) return;
+        clockHandler.removeCallbacks(clockTick);
+        if (activityResumed) {
+            clockHandler.post(clockTick);
+        } else {
+            clockTick.run();
+        }
     }
 
     private void initTelemetry() {
@@ -2372,20 +2578,29 @@ public class MainActivity extends AppCompatActivity {
     private final Runnable carPlayLinkPoll = new Runnable() {
         @Override
         public void run() {
-            boolean linked = CarPlayLink.isActive();
-            if (!linked && !isCarPlayConnected) {
-                autoLaunchedForCurrentLink = false;
-            }
-            if (linked != carPlayLinked) {
-                carPlayLinked = linked;
-                if (linked && isAutoOpenCarPlay() && activityResumed && !autoLaunchedForCurrentLink) {
-                    autoLaunchedForCurrentLink = true;
-                    launchCarPlay();
-                }
-                // Android's Bluetooth evidence wins when it has a phone; otherwise show the link.
-                if (!isCarPlayConnected) updateDisconnectedPhoneUi();
-            }
-            if (activityResumed) clockHandler.postDelayed(this, CARPLAY_LINK_POLL_MS);
+            if (!activityResumed || inSafeMode || bgExecutor.isShutdown()) return;
+            bgExecutor.execute(() -> {
+                final boolean linked = CarPlayLink.isActive();
+                runOnUiThread(() -> {
+                    if (isFinishing() || inSafeMode) return;
+                    if (!linked && !isCarPlayConnected) {
+                        autoLaunchedForCurrentLink = false;
+                    }
+                    if (linked != carPlayLinked) {
+                        carPlayLinked = linked;
+                        if (linked && isAutoOpenCarPlay() && activityResumed && !autoLaunchedForCurrentLink) {
+                            autoLaunchedForCurrentLink = true;
+                            launchCarPlay();
+                        }
+                        // Android's Bluetooth evidence wins when it has a phone; otherwise show the link.
+                        if (!isCarPlayConnected) updateDisconnectedPhoneUi();
+                    }
+                    if (activityResumed) {
+                        clockHandler.removeCallbacks(carPlayLinkPoll);
+                        clockHandler.postDelayed(carPlayLinkPoll, CARPLAY_LINK_POLL_MS);
+                    }
+                });
+            });
         }
     };
 
@@ -3201,10 +3416,15 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         activityResumed = true;
+        if (inSafeMode) return;
         makeFullScreen();
-        if (gpsManager != null) gpsManager.start();
+        if (gpsManager != null) {
+            gpsManager.start();
+            gpsManager.setUiVisible(true);
+        }
         if (btWatcher != null) btWatcher.forceRefresh();
         if (viewSetup != null) refreshMediaAccessRow();
+        rescheduleClockTick();
         clockHandler.removeCallbacks(carPlayLinkPoll);
         clockHandler.post(carPlayLinkPoll);
         checkAutoTheme();
@@ -3214,6 +3434,9 @@ public class MainActivity extends AppCompatActivity {
     protected void onPause() {
         super.onPause();
         activityResumed = false;
+        if (inSafeMode) return;
+        if (gpsManager != null) gpsManager.setUiVisible(false);
+        if (clockTick != null) clockHandler.removeCallbacks(clockTick);
         clockHandler.removeCallbacks(carPlayLinkPoll);
     }
 
@@ -3221,6 +3444,12 @@ public class MainActivity extends AppCompatActivity {
     protected void onDestroy() {
         super.onDestroy();
         clockHandler.removeCallbacksAndMessages(null);
+        bgExecutor.shutdownNow();
+        if (activeButtonMonitor != null) {
+            activeButtonMonitor.stop();
+            activeButtonMonitor = null;
+        }
+        if (inSafeMode) return;
         if (gpsManager != null) gpsManager.stop();
         if (btWatcher != null) btWatcher.stop();
         if (thermometerWatcher != null) thermometerWatcher.stop();

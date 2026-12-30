@@ -51,11 +51,15 @@ public final class TwCarData {
     public static String capture(long millis) {
         StringBuilder sb = new StringBuilder();
         final Map<Integer, Seen> seen = new TreeMap<>();
+        final List<String> timeline = new ArrayList<>();
+        final long startMs = SystemClock.elapsedRealtime();
+        final CarButtonMonitor.BaselineFilter filter = new CarButtonMonitor.BaselineFilter(startMs, CarButtonMonitor.BASELINE_MS);
         HandlerThread thread = new HandlerThread("TwCarData");
         thread.start();
         Handler handler = new Handler(thread.getLooper()) {
             @Override
             public void handleMessage(Message msg) {
+                String payload = msg.arg1 + "," + msg.arg2 + (msg.obj != null ? "," + describe(msg.obj) : "");
                 synchronized (seen) {
                     Seen s = seen.get(msg.what);
                     if (s == null) {
@@ -64,7 +68,13 @@ public final class TwCarData {
                     }
                     s.count++;
                     if (s.values.size() < MAX_VALUES_PER_ID) {
-                        s.values.add(msg.arg1 + "," + msg.arg2 + (msg.obj != null ? "," + describe(msg.obj) : ""));
+                        s.values.add(payload);
+                    }
+                }
+                String delta = filter.accept(msg.what, payload, SystemClock.elapsedRealtime());
+                if (delta != null) {
+                    synchronized (timeline) {
+                        if (timeline.size() < 200) timeline.add(delta);
                     }
                 }
             }
@@ -108,6 +118,14 @@ public final class TwCarData {
         }
         sb.append(lines.size()).append(" message ids in ").append(millis / 1000).append(" s\n");
         for (String l : lines) sb.append(l).append('\n');
+        sb.append("\n-- Changes after 3s idle baseline (press buttons/controls during seconds 4-20) --\n");
+        synchronized (timeline) {
+            if (timeline.isEmpty()) {
+                sb.append("(no new or changed TWUtil frames after baseline)\n");
+            } else {
+                for (String t : timeline) sb.append(t).append('\n');
+            }
+        }
         return sb.toString();
     }
 
