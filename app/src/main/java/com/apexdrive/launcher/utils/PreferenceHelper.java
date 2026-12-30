@@ -373,4 +373,50 @@ public class PreferenceHelper {
                 .putLong(KEY_TRIP_MOVING_MS, movingMillis)
                 .apply();
     }
+
+    // --- Last tuned FM radio frequency (10 kHz units, e.g. 8750 = 87.5 MHz) ---
+    private static final String KEY_RADIO_FREQ_10KHZ = "radio_freq_10khz";
+
+    public int getRadioFreqTenKhz() {
+        return prefs.getInt(KEY_RADIO_FREQ_10KHZ, 8750);
+    }
+
+    public void setRadioFreqTenKhz(int freq10kHz) {
+        prefs.edit().putInt(KEY_RADIO_FREQ_10KHZ, freq10kHz).apply();
+    }
+
+    // --- Recent navigation destinations (up to 3, newest first) ---
+    private static final String KEY_RECENT_PLACES = "recent_places";
+
+    public List<String> getRecentPlaces() {
+        String raw = prefs.getString(KEY_RECENT_PLACES, "");
+        List<String> list = new ArrayList<>();
+        if (!raw.isEmpty()) {
+            for (String item : raw.split("\\|")) {
+                String trimmed = item.trim();
+                if (!trimmed.isEmpty() && !list.contains(trimmed)) {
+                    list.add(trimmed);
+                }
+            }
+        }
+        return list;
+    }
+
+    public void addRecentPlace(String place) {
+        if (place == null) return;
+        String clean = place.replace("|", " ").trim();
+        if (clean.isEmpty()) return;
+        List<String> list = getRecentPlaces();
+        list.remove(clean);
+        list.add(0, clean);
+        while (list.size() > 3) {
+            list.remove(list.size() - 1);
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < list.size(); i++) {
+            if (i > 0) sb.append('|');
+            sb.append(list.get(i));
+        }
+        prefs.edit().putString(KEY_RECENT_PLACES, sb.toString()).apply();
+    }
 }

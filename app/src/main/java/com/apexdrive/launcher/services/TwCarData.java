@@ -1,12 +1,8 @@
 package com.apexdrive.launcher.services;
 
-import android.os.Handler;
-import android.os.HandlerThread;
-import android.os.Message;
 import android.os.SystemClock;
 
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -130,8 +126,9 @@ public final class TwCarData {
     }
 
     /**
-     * Records the verified Topway TWUtil message IDs for {@code millis} and returns a text
-     * summary plus a baseline-filtered timeline. Blocks; call from a worker thread.
+     * Records the verified Topway TWUtil message IDs on the shared {@link TwBus} singleton for
+     * {@code millis} and returns a text summary plus a baseline-filtered timeline.
+     * Blocks; call from a worker thread.
      */
     public static String capture(long millis) {
         StringBuilder sb = new StringBuilder();
@@ -139,65 +136,39 @@ public final class TwCarData {
         final List<String> timeline = new ArrayList<>();
         final long startMs = SystemClock.elapsedRealtime();
         final CarButtonMonitor.BaselineFilter filter = new CarButtonMonitor.BaselineFilter(startMs, CarButtonMonitor.BASELINE_MS);
-        HandlerThread thread = new HandlerThread("TwCarData");
-        thread.start();
-        Handler handler = new Handler(thread.getLooper()) {
-            @Override
-            public void handleMessage(Message msg) {
-                int id = msg.what & 0xFFFF;
-                String payload = msg.arg1 + "," + msg.arg2 + (msg.obj != null ? "," + describe(msg.obj) : "");
-                synchronized (seen) {
-                    Seen s = seen.get(id);
-                    if (s == null) {
-                        s = new Seen();
-                        seen.put(id, s);
-                    }
-                    s.count++;
-                    if (s.values.size() < MAX_VALUES_PER_ID) {
-                        s.values.add(payload);
-                    }
+        final TwBus bus = TwBus.getInstance();
+        final TwBus.Listener listener = (id, arg1, arg2, obj) -> {
+            String payload = arg1 + "," + arg2 + (obj != null ? "," + describe(obj) : "");
+            synchronized (seen) {
+                Seen s = seen.get(id);
+                if (s == null) {
+                    s = new Seen();
+                    seen.put(id, s);
                 }
-                String delta = filter.accept(id, payload, SystemClock.elapsedRealtime());
-                if (delta != null) {
-                    synchronized (timeline) {
-                        if (timeline.size() < 200) timeline.add(delta);
-                    }
+                s.count++;
+                if (s.values.size() < MAX_VALUES_PER_ID) {
+                    s.values.add(payload);
+                }
+            }
+            String delta = filter.accept(id, payload, SystemClock.elapsedRealtime());
+            if (delta != null) {
+                synchronized (timeline) {
+                    if (timeline.size() < 200) timeline.add(delta);
                 }
             }
         };
 
-        Object tw = null;
-        boolean openedOk = false;
+        bus.addListener(listener);
         try {
-            Class<?> c = Class.forName(TW_CLASS);
-            tw = c.getConstructor().newInstance();
-            Object opened = c.getMethod("open", short[].class).invoke(tw, (Object) CAPTURE_IDS.clone());
-            sb.append("open=").append(opened).append(" (ids=").append(CAPTURE_IDS.length).append(")\n");
-            if (opened instanceof Integer && ((Integer) opened) == 0) {
-                openedOk = true;
-                // Follow exact vendor sequence: open -> start -> addHandler
-                c.getMethod("start").invoke(tw);
-                c.getMethod("addHandler", String.class, Handler.class).invoke(tw, "apexdrive-capture", handler);
-                long end = SystemClock.elapsedRealtime() + millis;
-                while (SystemClock.elapsedRealtime() < end) {
-                    SystemClock.sleep(200);
-                }
-            } else {
-                sb.append("TWUtil open returned non-zero; skipped start/close.\n");
+            long end = SystemClock.elapsedRealtime() + millis;
+            while (SystemClock.elapsedRealtime() < end) {
+                SystemClock.sleep(200);
             }
-        } catch (Throwable t) {
-            Throwable cause = t.getCause() != null ? t.getCause() : t;
-            sb.append("TWUtil failed: ").append(cause.getClass().getSimpleName())
-                    .append(": ").append(cause.getMessage()).append('\n');
         } finally {
-            if (tw != null && openedOk) {
-                invokeQuietly(tw, "removeHandler", new Class<?>[]{String.class}, "apexdrive-capture");
-                invokeQuietly(tw, "stop", new Class<?>[0]);
-                invokeQuietly(tw, "close", new Class<?>[0]);
-            }
-            thread.quitSafely();
+            bus.removeListener(listener);
         }
 
+        sb.append(bus.getStatus()).append('\n');
         List<String> lines = new ArrayList<>();
         synchronized (seen) {
             for (Map.Entry<Integer, Seen> e : seen.entrySet()) {
@@ -217,88 +188,9 @@ public final class TwCarData {
                 for (String t : timeline) sb.append(t).append('\n');
             }
         }
+        sb.append("\n-- All TWUtil IDs seen since ApexDrive started --\n");
+        sb.append(bus.getSessionSummary());
         return sb.toString();
-    }
-
-    /**
-     * Lightweight, crash-safe live listener for a single small list of TWUtil IDs (e.g. 0x0508
-     * outside temperature). Used by {@link CarThermometerWatcher}.
-     */
-    public static final class LiveListener {
-        public interface Callback {
-            void onMessage(int id, int arg1, int arg2, Object obj);
-        }
-
-        private final String tag;
-        private final short[] ids;
-        private final Callback callback;
-        private HandlerThread thread;
-        private volatile Object tw;
-        private volatile boolean active;
-
-        public LiveListener(String tag, short[] ids, Callback callback) {
-            this.tag = tag;
-            this.ids = ids.clone();
-            this.callback = callback;
-        }
-
-        public void start() {
-            if (active || !isAvailable()) return;
-            active = true;
-            thread = new HandlerThread("TW-" + tag);
-            thread.start();
-            final Handler h = new Handler(thread.getLooper()) {
-                @Override
-                public void handleMessage(Message msg) {
-                    if (!active || callback == null) return;
-                    callback.onMessage(msg.what & 0xFFFF, msg.arg1, msg.arg2, msg.obj);
-                }
-            };
-            h.post(() -> {
-                if (!active) return;
-                try {
-                    Class<?> c = Class.forName(TW_CLASS);
-                    Object inst = c.getConstructor().newInstance();
-                    Object rc = c.getMethod("open", short[].class).invoke(inst, (Object) ids.clone());
-                    if (!(rc instanceof Integer) || ((Integer) rc) != 0) return;
-                    if (!active) {
-                        invokeQuietly(inst, "close", new Class<?>[0]);
-                        return;
-                    }
-                    c.getMethod("start").invoke(inst);
-                    c.getMethod("addHandler", String.class, Handler.class).invoke(inst, tag, h);
-                    if (!active) {
-                        invokeQuietly(inst, "removeHandler", new Class<?>[]{String.class}, tag);
-                        invokeQuietly(inst, "stop", new Class<?>[0]);
-                        invokeQuietly(inst, "close", new Class<?>[0]);
-                        return;
-                    }
-                    tw = inst;
-                } catch (Throwable ignored) {}
-            });
-        }
-
-        public void stop() {
-            active = false;
-            Object inst = tw;
-            tw = null;
-            if (inst != null) {
-                invokeQuietly(inst, "removeHandler", new Class<?>[]{String.class}, tag);
-                invokeQuietly(inst, "stop", new Class<?>[0]);
-                invokeQuietly(inst, "close", new Class<?>[0]);
-            }
-            if (thread != null) {
-                thread.quitSafely();
-                thread = null;
-            }
-        }
-    }
-
-    static void invokeQuietly(Object target, String name, Class<?>[] types, Object... args) {
-        try {
-            Method m = target.getClass().getMethod(name, types);
-            m.invoke(target, args);
-        } catch (Throwable ignored) {}
     }
 
     static String describe(Object o) {

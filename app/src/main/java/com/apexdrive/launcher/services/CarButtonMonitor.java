@@ -7,9 +7,7 @@ import android.content.IntentFilter;
 import android.media.AudioManager;
 import android.os.Bundle;
 import android.os.Handler;
-import android.os.HandlerThread;
 import android.os.Looper;
-import android.os.Message;
 import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.KeyEvent;
@@ -20,7 +18,6 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -44,9 +41,6 @@ public final class CarButtonMonitor {
 
     public static final String REPORT_FILE_NAME = "button-test-report.txt";
     public static final long BASELINE_MS = 3_000L;
-
-    private static final String TW_CLASS = "android.tw.john.TWUtil";
-    private static final String HANDLER_TAG = "apexdrive-btn-test";
 
     private static final String[] WATCHED_BROADCASTS = {
             Intent.ACTION_MEDIA_BUTTON,
@@ -213,8 +207,7 @@ public final class CarButtonMonitor {
     private AudioManager audioManager;
     private final int[] lastVolumes = new int[WATCHED_STREAMS.length];
 
-    private HandlerThread twThread;
-    private volatile Object twInstance;
+    private TwBus.Listener twBusListener;
 
     private final Runnable pollTicker = new Runnable() {
         @Override
@@ -356,80 +349,27 @@ public final class CarButtonMonitor {
     }
 
     private void startTwListener() {
-        twThread = new HandlerThread("CarButtonMonitorTW");
-        twThread.start();
-        final Handler twHandler = new Handler(twThread.getLooper()) {
-            @Override
-            public void handleMessage(Message msg) {
-                if (!running) return;
-                int id = msg.what & 0xFFFF;
-                String payload = msg.arg1 + "," + msg.arg2
-                        + (msg.obj != null ? "," + TwCarData.describe(msg.obj) : "");
-                String delta = twFilter.accept(id, payload, SystemClock.elapsedRealtime());
-                if (delta != null) {
-                    appendEvent(delta);
-                    mainHandler.post(CarButtonMonitor.this::notifyUi);
-                }
+        twBusListener = (id, arg1, arg2, obj) -> {
+            if (!running) return;
+            String payload = arg1 + "," + arg2
+                    + (obj != null ? "," + TwCarData.describe(obj) : "");
+            String delta = twFilter.accept(id, payload, SystemClock.elapsedRealtime());
+            if (delta != null) {
+                appendEvent(delta);
+                mainHandler.post(CarButtonMonitor.this::notifyUi);
             }
         };
-        twHandler.post(() -> {
-            try {
-                Class<?> c = Class.forName(TW_CLASS);
-                Object tw = c.getConstructor().newInstance();
-                // Use the exact 20 verified Topway IDs (passing 65536 overflows native JNI!).
-                Object opened = c.getMethod("open", short[].class).invoke(tw, (Object) TwCarData.BUTTON_TEST_IDS.clone());
-                if (!(opened instanceof Integer) || ((Integer) opened) != 0) {
-                    twOpenOk = false;
-                    twOpenStatus = "open returned " + opened;
-                    appendEvent(formatTime(SystemClock.elapsedRealtime()) + " TWUtil " + twOpenStatus);
-                    mainHandler.post(this::notifyUi);
-                    return;
-                }
-                if (!running) {
-                    invokeQuietly(tw, "close", new Class<?>[0]);
-                    return;
-                }
-                // Follow exact vendor sequence: open -> start -> addHandler
-                c.getMethod("start").invoke(tw);
-                c.getMethod("addHandler", String.class, Handler.class).invoke(tw, HANDLER_TAG, twHandler);
-                if (!running) {
-                    invokeQuietly(tw, "removeHandler", new Class<?>[]{String.class}, HANDLER_TAG);
-                    invokeQuietly(tw, "stop", new Class<?>[0]);
-                    invokeQuietly(tw, "close", new Class<?>[0]);
-                    return;
-                }
-                twInstance = tw;
-                twOpenOk = true;
-                twOpenStatus = "open=0 (ids=" + TwCarData.BUTTON_TEST_IDS.length + ")";
-            } catch (Throwable t) {
-                Throwable cause = t.getCause() != null ? t.getCause() : t;
-                twOpenOk = false;
-                twOpenStatus = "failed: " + cause.getClass().getSimpleName() + ": " + cause.getMessage();
-                appendEvent(formatTime(SystemClock.elapsedRealtime()) + " TWUtil " + twOpenStatus);
-            }
-            mainHandler.post(this::notifyUi);
-        });
+        TwBus bus = TwBus.getInstance();
+        bus.addListener(twBusListener);
+        twOpenOk = bus.isOpen();
+        twOpenStatus = bus.getStatus();
     }
 
     private void stopTwListener() {
-        final Object tw = twInstance;
-        twInstance = null;
-        if (tw != null) {
-            invokeQuietly(tw, "removeHandler", new Class<?>[]{String.class}, HANDLER_TAG);
-            invokeQuietly(tw, "stop", new Class<?>[0]);
-            invokeQuietly(tw, "close", new Class<?>[0]);
+        if (twBusListener != null) {
+            TwBus.getInstance().removeListener(twBusListener);
+            twBusListener = null;
         }
-        if (twThread != null) {
-            twThread.quitSafely();
-            twThread = null;
-        }
-    }
-
-    private static void invokeQuietly(Object target, String name, Class<?>[] types, Object... args) {
-        try {
-            Method m = target.getClass().getMethod(name, types);
-            m.invoke(target, args);
-        } catch (Throwable ignored) {}
     }
 
     private void appendEvent(String line) {
@@ -451,7 +391,7 @@ public final class CarButtonMonitor {
             long sec = (twFilter.remainingLearningMs(now) + 999) / 1000;
             phase = "Hold still — learning idle car traffic (" + sec + "s)...";
         } else {
-            phase = "READY — press every steering wheel & bezel media button now";
+            phase = "READY — twist AC dials or press car buttons now";
         }
         String counts = String.format(Locale.US,
                 "Keys: %d  |  Broadcasts: %d  |  Vol: %d  |  MCU/CAN changes: %d  (idle IDs muted: %d)",
@@ -475,6 +415,10 @@ public final class CarButtonMonitor {
 
     /** Builds the full diagnostic report to save alongside headunit-report.txt. */
     public String buildReport() {
+        if (twAvailable) {
+            twOpenOk = TwBus.getInstance().isOpen();
+            twOpenStatus = TwBus.getInstance().getStatus();
+        }
         StringBuilder sb = new StringBuilder();
         sb.append("== ApexDrive Car Button Diagnostic ==\n");
         sb.append("duration_s=").append(String.format(Locale.US, "%.1f", (SystemClock.elapsedRealtime() - startMs) / 1000.0)).append('\n');
@@ -512,6 +456,8 @@ public final class CarButtonMonitor {
             sb.append("\n== TWUtil idle baseline IDs ==\n");
             String idle = twFilter.summarizeIdle();
             sb.append(idle.isEmpty() ? "(none)\n" : idle);
+            sb.append("\n== TWUtil session summary ==\n");
+            sb.append(TwBus.getInstance().getSessionSummary());
         }
 
         sb.append("\n== Linux input devices ==\n");

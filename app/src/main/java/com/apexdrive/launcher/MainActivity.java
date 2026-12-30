@@ -59,6 +59,7 @@ import com.apexdrive.launcher.services.BluetoothWatcher;
 import com.apexdrive.launcher.services.CarButtonMonitor;
 import com.apexdrive.launcher.services.CarPlayLink;
 import com.apexdrive.launcher.services.CarThermometerWatcher;
+import com.apexdrive.launcher.services.TopwayRadio;
 import com.apexdrive.launcher.services.TwCarData;
 import com.apexdrive.launcher.services.GpsTelemetryManager;
 import com.apexdrive.launcher.services.MediaStateHolder;
@@ -90,6 +91,7 @@ public class MainActivity extends AppCompatActivity {
     private GpsTelemetryManager gpsManager;
     private BluetoothWatcher btWatcher;
     private CarThermometerWatcher thermometerWatcher;
+    private TopwayRadio topwayRadio;
 
     private AlertDialog deviceSelectorDialog;
     private boolean isBtConnecting = false;
@@ -123,6 +125,11 @@ public class MainActivity extends AppCompatActivity {
     private boolean isRadioPlaying = false;
 
     private TextView tvNavHeadingBig, tvNavAccuracy, tvNavTripDist, tvNavTripDuration;
+    private String lastHeadingText = "–";
+    private String lastGpsAccuracyText = "GPS none";
+    private int lastGpsDotColor = R.color.ad_label_3;
+    private String lastTripDistText;
+    private String lastTripDurationText = "0 min";
 
     private Notifier notifier;
     private BootGuard bootGuard;
@@ -172,6 +179,7 @@ public class MainActivity extends AppCompatActivity {
             initBluetooth();
             initCarThermometer();
             initMediaReceiver();
+            initTopwayRadio();
 
             android.content.SharedPreferences display = getSharedPreferences("ad_display", MODE_PRIVATE);
             int restoreTab = display.getInt("reopen_tab", -1);
@@ -412,6 +420,16 @@ public class MainActivity extends AppCompatActivity {
             tvCarPlayProtocol.setText(carPlayAppName());
         }
 
+        // Apply saved speed unit immediately before first GPS fix arrives.
+        boolean isMph = PreferenceHelper.UNIT_MPH.equals(prefHelper.getSpeedUnit());
+        if (tvSpeedUnit != null) {
+            tvSpeedUnit.setText(isMph ? "mph" : "km/h");
+        }
+        if (tvTripDistance != null) {
+            tvTripDistance.setText(isMph ? "Trip 0.0 mi" : "Trip 0.0 km");
+        }
+        refreshHomeLastRoute();
+
         if (tvSpeed != null) {
             tvSpeed.setOnClickListener(v -> checkAndOpenLocationSettings());
         }
@@ -457,8 +475,13 @@ public class MainActivity extends AppCompatActivity {
         tvTrackArtist = viewDash.findViewById(R.id.tvTrackArtist);
         btnMediaPlayPause = viewDash.findViewById(R.id.btnMediaPlayPause);
 
-        viewDash.findViewById(R.id.btnMediaPrev).setOnClickListener(v ->
-                MediaSyncService.sendMediaKey(this, KeyEvent.KEYCODE_MEDIA_PREVIOUS));
+        viewDash.findViewById(R.id.btnMediaPrev).setOnClickListener(v -> {
+            if (isRadioPlaying && topwayRadio != null && TopwayRadio.isAvailable()) {
+                topwayRadio.seek(false);
+            } else {
+                MediaSyncService.sendMediaKey(this, KeyEvent.KEYCODE_MEDIA_PREVIOUS);
+            }
+        });
 
         btnMediaPlayPause.setOnClickListener(v -> {
             if (isRadioPlaying) {
@@ -477,7 +500,8 @@ public class MainActivity extends AppCompatActivity {
                 if (btnRadio != null) btnRadio.setText("Pause radio");
                 setRadioButtonIcon(true);
                 TextView tvFreq = viewAudio != null ? viewAudio.findViewById(R.id.tvRadioFreq) : null;
-                String freq = tvFreq != null ? tvFreq.getText().toString() : "87.5";
+                String freq = tvFreq != null ? tvFreq.getText().toString()
+                        : TopwayRadio.formatTenKhzToMhz(prefHelper.getRadioFreqTenKhz());
                 TextView tvPreset = viewAudio != null ? viewAudio.findViewById(R.id.tvAudioPresetBadge) : null;
                 if (tvPreset != null) tvPreset.setText("Active · " + freq + " MHz");
                 sendRadioHardwareBroadcasts(freq);
@@ -493,8 +517,13 @@ public class MainActivity extends AppCompatActivity {
             return true;
         });
 
-        viewDash.findViewById(R.id.btnMediaNext).setOnClickListener(v ->
-                MediaSyncService.sendMediaKey(this, KeyEvent.KEYCODE_MEDIA_NEXT));
+        viewDash.findViewById(R.id.btnMediaNext).setOnClickListener(v -> {
+            if (isRadioPlaying && topwayRadio != null && TopwayRadio.isAvailable()) {
+                topwayRadio.seek(true);
+            } else {
+                MediaSyncService.sendMediaKey(this, KeyEvent.KEYCODE_MEDIA_NEXT);
+            }
+        });
     }
 
     private void setupCarPlayWidgets() {
@@ -546,23 +575,35 @@ public class MainActivity extends AppCompatActivity {
         if (list == null) return;
         list.removeAllViews();
         BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
-        if (adapter == null || !adapter.isEnabled()) return;
-        String current = prefHelper.getSelectedDriverDevice();
         int shown = 0;
-        try {
-            for (BluetoothDevice dev : adapter.getBondedDevices()) {
-                if (shown >= 3) break;
-                if (current != null && current.equalsIgnoreCase(dev.getAddress())) continue;
-                String name = dev.getName();
-                if (name == null || name.isEmpty()) continue;
-                View row = getLayoutInflater().inflate(R.layout.item_phone_row, list, false);
-                ((TextView) row.findViewById(R.id.tvPhoneRowName)).setText(name);
-                ((TextView) row.findViewById(R.id.tvPhoneRowDetail)).setText("Paired");
-                row.setOnClickListener(v -> showDeviceSelectorDialog(false));
-                list.addView(row);
-                shown++;
-            }
-        } catch (Exception ignored) {}
+        if (adapter != null && adapter.isEnabled()) {
+            String current = prefHelper.getSelectedDriverDevice();
+            try {
+                for (BluetoothDevice dev : adapter.getBondedDevices()) {
+                    if (shown >= 3) break;
+                    if (current != null && current.equalsIgnoreCase(dev.getAddress())) continue;
+                    String name = dev.getName();
+                    if (name == null || name.isEmpty()) continue;
+                    View row = getLayoutInflater().inflate(R.layout.item_phone_row, list, false);
+                    ((TextView) row.findViewById(R.id.tvPhoneRowName)).setText(name);
+                    ((TextView) row.findViewById(R.id.tvPhoneRowDetail)).setText("Paired");
+                    row.setOnClickListener(v -> showDeviceSelectorDialog(false));
+                    list.addView(row);
+                    shown++;
+                }
+            } catch (Exception ignored) {}
+        }
+        // Topway units manage paired phones on the MCU (com.tw.bt); offer one-tap reconnect here.
+        if (shown == 0 && TwCarData.isAvailable()) {
+            View row = getLayoutInflater().inflate(R.layout.item_phone_row, list, false);
+            ((TextView) row.findViewById(R.id.tvPhoneRowName)).setText("Reconnect car Bluetooth");
+            ((TextView) row.findViewById(R.id.tvPhoneRowDetail)).setText("Last paired phone via MCU");
+            row.setOnClickListener(v -> {
+                if (btWatcher != null) btWatcher.requestTopwayReconnect();
+                notifier.show(Notifier.Kind.INFO, "Reconnecting car Bluetooth");
+            });
+            list.addView(row);
+        }
     }
 
     private void setupMapsWidgets() {
@@ -595,6 +636,83 @@ public class MainActivity extends AppCompatActivity {
         btnChooseMapApp = viewMaps.findViewById(R.id.btnChooseMapApp);
         if (btnChooseMapApp != null) {
             btnChooseMapApp.setOnClickListener(v -> showMapPicker());
+        }
+
+        // Sync live GPS state immediately so lazy inflation never shows stale placeholders.
+        boolean isMph = PreferenceHelper.UNIT_MPH.equals(prefHelper.getSpeedUnit());
+        if (tvNavHeadingBig != null) tvNavHeadingBig.setText(lastHeadingText);
+        if (tvNavAccuracy != null) tvNavAccuracy.setText(lastGpsAccuracyText);
+        setDot(viewMaps.findViewById(R.id.ivNavGpsDot), lastGpsDotColor);
+        if (tvNavTripDist != null) {
+            tvNavTripDist.setText(lastTripDistText != null ? lastTripDistText : (isMph ? "Trip 0.0 mi" : "Trip 0.0 km"));
+        }
+        if (tvNavTripDuration != null) tvNavTripDuration.setText(lastTripDurationText);
+        refreshRecentPlaces();
+    }
+
+    private void recordRecentPlace(String query) {
+        String label = normalizePlaceLabel(query);
+        prefHelper.addRecentPlace(label);
+        refreshHomeLastRoute();
+        refreshRecentPlaces();
+    }
+
+    private static String normalizePlaceLabel(String query) {
+        if (query == null) return "";
+        String q = query.trim();
+        if ("gas station".equalsIgnoreCase(q) || "fuel".equalsIgnoreCase(q)) return "Fuel";
+        if (q.isEmpty()) return "";
+        return Character.toUpperCase(q.charAt(0)) + q.substring(1);
+    }
+
+    private void refreshHomeLastRoute() {
+        if (viewDash == null) return;
+        TextView tvLast = viewDash.findViewById(R.id.tvLastRoute);
+        if (tvLast == null) return;
+        List<String> recent = prefHelper.getRecentPlaces();
+        if (recent.isEmpty()) {
+            tvLast.setVisibility(View.INVISIBLE);
+        } else {
+            tvLast.setText("Last: " + recent.get(0));
+            tvLast.setVisibility(View.VISIBLE);
+        }
+    }
+
+    private void refreshRecentPlaces() {
+        if (viewMaps == null) return;
+        LinearLayout container = viewMaps.findViewById(R.id.llRecentPlaces);
+        TextView empty = viewMaps.findViewById(R.id.tvRecentEmpty);
+        if (container == null) return;
+        container.removeAllViews();
+        List<String> recent = prefHelper.getRecentPlaces();
+        if (recent.isEmpty()) {
+            container.setVisibility(View.GONE);
+            if (empty != null) empty.setVisibility(View.VISIBLE);
+            return;
+        }
+        container.setVisibility(View.VISIBLE);
+        if (empty != null) empty.setVisibility(View.GONE);
+        int gap = dp(12);
+        int targetH = getResources().getDimensionPixelSize(R.dimen.ad_target);
+        for (int i = 0; i < recent.size(); i++) {
+            final String place = recent.get(i);
+            Button btn = new Button(this);
+            btn.setText(place);
+            btn.setAllCaps(false);
+            btn.setSingleLine(true);
+            btn.setTextColor(color(R.color.ad_label_1));
+            btn.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
+                    getResources().getDimension(R.dimen.ad_text_label));
+            btn.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(this, R.font.atkinson_next_medium));
+            btn.setBackground(skin != null && skin.isActive()
+                    ? skin.background(R.drawable.ad_bg_btn_secondary)
+                    : ContextCompat.getDrawable(this, R.drawable.ad_bg_btn_secondary));
+            btn.setPadding(dp(16), 0, dp(16), 0);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, targetH, 1f);
+            if (i > 0) lp.setMarginStart(gap);
+            btn.setLayoutParams(lp);
+            btn.setOnClickListener(v -> launchPoiSearch(place));
+            container.addView(btn);
         }
     }
 
@@ -666,6 +784,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void launchPoiSearch(String query) {
+        recordRecentPlace(query);
         String mapPkg = prefHelper.getMapPackage();
         try {
             Uri gmmIntentUri = Uri.parse("geo:0,0?q=" + Uri.encode(query));
@@ -730,6 +849,14 @@ public class MainActivity extends AppCompatActivity {
         }
 
 
+        if (tvFreq != null) {
+            int savedTenKhz = prefHelper.getRadioFreqTenKhz();
+            if (topwayRadio != null && TopwayRadio.isValidFmTenKhz(topwayRadio.getLastFreq10kHz())) {
+                savedTenKhz = topwayRadio.getLastFreq10kHz();
+            }
+            tvFreq.setText(TopwayRadio.formatTenKhzToMhz(savedTenKhz));
+        }
+
         btnSrcRadio.setOnClickListener(v -> {
             tvActive.setText("Radio");
             selectAudioSource(btnSrcRadio);
@@ -786,10 +913,20 @@ public class MainActivity extends AppCompatActivity {
         if (openRadio != null) openRadio.setOnClickListener(v -> launchRadioApp());
 
         // Transport mirrors the Home now-playing tile.
-        viewAudio.findViewById(R.id.btnAudioPrev).setOnClickListener(v ->
-                MediaSyncService.sendMediaKey(this, KeyEvent.KEYCODE_MEDIA_PREVIOUS));
-        viewAudio.findViewById(R.id.btnAudioNext).setOnClickListener(v ->
-                MediaSyncService.sendMediaKey(this, KeyEvent.KEYCODE_MEDIA_NEXT));
+        viewAudio.findViewById(R.id.btnAudioPrev).setOnClickListener(v -> {
+            if (isRadioPlaying && topwayRadio != null && TopwayRadio.isAvailable()) {
+                topwayRadio.seek(false);
+            } else {
+                MediaSyncService.sendMediaKey(this, KeyEvent.KEYCODE_MEDIA_PREVIOUS);
+            }
+        });
+        viewAudio.findViewById(R.id.btnAudioNext).setOnClickListener(v -> {
+            if (isRadioPlaying && topwayRadio != null && TopwayRadio.isAvailable()) {
+                topwayRadio.seek(true);
+            } else {
+                MediaSyncService.sendMediaKey(this, KeyEvent.KEYCODE_MEDIA_NEXT);
+            }
+        });
         viewAudio.findViewById(R.id.btnAudioPlayPause).setOnClickListener(v -> {
             if (btnMediaPlayPause != null) btnMediaPlayPause.performClick();
         });
@@ -812,9 +949,19 @@ public class MainActivity extends AppCompatActivity {
         viewAudio.findViewById(R.id.btnSrcBluetooth).setOnClickListener(v -> {
             tvActive.setText("Phone · Bluetooth");
             selectAudioSource(btnSrcBluetooth);
-            if (btWatcher != null && btWatcher.getConnectedDevice() == null) {
-                notifier.show(Notifier.Kind.CAUTION, "No phone connected", "Pair a phone to stream audio");
+            if (!isPhoneLinkActive()) {
+                notifier.show(Notifier.Kind.CAUTION, "No phone connected", "Pair or reconnect a phone to stream audio");
                 showDeviceSelectorDialog(false);
+            } else if (TwCarData.isAvailable()) {
+                if (isRadioPlaying) {
+                    isRadioPlaying = false;
+                    sendRadioHardwarePauseBroadcasts();
+                    if (btnRadioPlay != null) btnRadioPlay.setText("Play radio");
+                    setRadioButtonIcon(false);
+                    if (tvPreset != null) tvPreset.setText("Standby");
+                }
+                MediaSyncService.openTopwayBtMusic(this);
+                notifier.show(Notifier.Kind.INFO, "Bluetooth audio");
             } else {
                 notifier.show(Notifier.Kind.INFO, "Bluetooth audio");
             }
@@ -837,10 +984,14 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        viewAudio.findViewById(R.id.btnRadioScanDown).setOnClickListener(v -> {
+        View btnScanDown = viewAudio.findViewById(R.id.btnRadioScanDown);
+        btnScanDown.setOnClickListener(v -> {
             try {
-                double f = Double.parseDouble(tvFreq.getText().toString()) - 0.1;
-                String freqStr = String.format(Locale.US, "%.1f", Math.max(87.5, f));
+                int current = TopwayRadio.parseMhzToTenKhz(tvFreq.getText().toString());
+                if (current < 0) current = prefHelper.getRadioFreqTenKhz();
+                int next = Math.max(TopwayRadio.FM_MIN_10KHZ, current - 10);
+                prefHelper.setRadioFreqTenKhz(next);
+                String freqStr = TopwayRadio.formatTenKhzToMhz(next);
                 tvFreq.setText(freqStr);
                 if (isRadioPlaying) {
                     if (tvPreset != null) tvPreset.setText("Active · " + freqStr + " MHz");
@@ -849,11 +1000,23 @@ public class MainActivity extends AppCompatActivity {
                 }
             } catch (Exception ignored) {}
         });
+        btnScanDown.setOnLongClickListener(v -> {
+            if (topwayRadio != null && TopwayRadio.isAvailable()) {
+                topwayRadio.seek(false);
+                notifier.show(Notifier.Kind.INFO, "Seeking previous station");
+                return true;
+            }
+            return false;
+        });
 
-        viewAudio.findViewById(R.id.btnRadioScanUp).setOnClickListener(v -> {
+        View btnScanUp = viewAudio.findViewById(R.id.btnRadioScanUp);
+        btnScanUp.setOnClickListener(v -> {
             try {
-                double f = Double.parseDouble(tvFreq.getText().toString()) + 0.1;
-                String freqStr = String.format(Locale.US, "%.1f", Math.min(108.0, f));
+                int current = TopwayRadio.parseMhzToTenKhz(tvFreq.getText().toString());
+                if (current < 0) current = prefHelper.getRadioFreqTenKhz();
+                int next = Math.min(TopwayRadio.FM_MAX_10KHZ, current + 10);
+                prefHelper.setRadioFreqTenKhz(next);
+                String freqStr = TopwayRadio.formatTenKhzToMhz(next);
                 tvFreq.setText(freqStr);
                 if (isRadioPlaying) {
                     if (tvPreset != null) tvPreset.setText("Active · " + freqStr + " MHz");
@@ -861,6 +1024,14 @@ public class MainActivity extends AppCompatActivity {
                     sendRadioTuneBroadcasts(freqStr);
                 }
             } catch (Exception ignored) {}
+        });
+        btnScanUp.setOnLongClickListener(v -> {
+            if (topwayRadio != null && TopwayRadio.isAvailable()) {
+                topwayRadio.seek(true);
+                notifier.show(Notifier.Kind.INFO, "Seeking next station");
+                return true;
+            }
+            return false;
         });
     }
 
@@ -1221,6 +1392,8 @@ public class MainActivity extends AppCompatActivity {
             if (tvTripTime != null) tvTripTime.setText("0 min");
             if (tvNavTripDist != null) tvNavTripDist.setText(distText);
             if (tvNavTripDuration != null) tvNavTripDuration.setText("0 min");
+            lastTripDistText = distText;
+            lastTripDurationText = "0 min";
             notifier.show(Notifier.Kind.OK, "Trip reset");
         }
     }
@@ -1236,23 +1409,33 @@ public class MainActivity extends AppCompatActivity {
     /** @param listenToCar also record the TW car-data messages for 20 s (TW head units only) */
     private void showHeadUnitReport(final boolean listenToCar) {
         notifier.show(Notifier.Kind.INFO, "Making the report",
-                listenToCar ? "Listening 20s — wait 3s, then press car buttons" : "This takes a few seconds");
+                listenToCar ? "Listening NOW for 20s — wait 3s, then twist AC & press buttons" : "This takes a few seconds");
         final String bt = btWatcher != null ? btWatcher.getDiagnostics() : "Bluetooth watcher not running\n";
         final String temp = thermometerWatcher != null ? thermometerWatcher.getDiagnostics() : "Thermometer not running\n";
         final Context app = getApplicationContext();
         new Thread(() -> {
-            String text = HeadUnitReport.build(app, bt, temp);
+            String twSection = "";
             if (listenToCar) {
-                // Save the base report immediately before listening so it is never lost.
-                HeadUnitReport.save(app, text);
-                // The vendor apps' code shows the Bluetooth connect and car-data commands.
+                // Capture TWUtil FIRST (0 ms delay) so driver actions during seconds 4-20 are never missed while zipping!
+                String capture = TwCarData.capture(20000);
+                java.io.File dir = app.getExternalFilesDir(null);
+                if (dir == null) dir = app.getFilesDir();
+                java.io.File existingZip = new java.io.File(dir, HeadUnitReport.EXPORT_ZIP);
                 StringBuilder export = new StringBuilder();
-                java.io.File zip = HeadUnitReport.exportVendorApps(app, export);
-                text = "\n== Car data (TWUtil) ==\n" + TwCarData.capture(20000)
+                java.io.File zip;
+                if (existingZip.exists() && existingZip.length() > 1024 * 1024) {
+                    zip = existingZip;
+                    export.append("(reused existing ").append(existingZip.length() / 1024).append(" KB zip)\n");
+                } else {
+                    zip = HeadUnitReport.exportVendorApps(app, export);
+                }
+                twSection = "\n== Car data (TWUtil) ==\n" + capture
                         + "\n== Vendor apps exported ==\n"
-                        + (zip != null ? zip.getAbsolutePath() + "\n" : "nothing exported\n") + export + text;
+                        + (zip != null ? zip.getAbsolutePath() + "\n" : "nothing exported\n") + export;
+            } else if (TwCarData.isAvailable()) {
+                twSection = "\n== Car data (TWUtil session) ==\n" + com.apexdrive.launcher.services.TwBus.getInstance().getSessionSummary();
             }
-            final String report = text;
+            final String report = twSection + HeadUnitReport.build(app, bt, temp);
             final java.io.File file = HeadUnitReport.save(app, report);
             runOnUiThread(() -> {
                 if (isFinishing()) return;
@@ -1667,42 +1850,76 @@ public class MainActivity extends AppCompatActivity {
         return null;
     }
 
+    private void initTopwayRadio() {
+        if (!TopwayRadio.isAvailable()) return;
+        topwayRadio = new TopwayRadio(new TopwayRadio.Listener() {
+            @Override
+            public void onFrequencyChanged(int freq10kHz, String formattedMhz) {
+                prefHelper.setRadioFreqTenKhz(freq10kHz);
+                runOnUiThread(() -> {
+                    if (isFinishing()) return;
+                    TextView tvFreq = viewAudio != null ? viewAudio.findViewById(R.id.tvRadioFreq) : null;
+                    if (tvFreq != null) tvFreq.setText(formattedMhz);
+                    if (isRadioPlaying) {
+                        TextView tvPreset = viewAudio != null ? viewAudio.findViewById(R.id.tvAudioPresetBadge) : null;
+                        if (tvPreset != null) tvPreset.setText("Active · " + formattedMhz + " MHz");
+                        String rds = topwayRadio != null ? topwayRadio.getLastRds() : "";
+                        setTrackText("FM " + formattedMhz + " MHz", rds.isEmpty() ? "Radio" : rds);
+                    }
+                });
+            }
+
+            @Override
+            public void onRdsStationChanged(String stationName) {
+                runOnUiThread(() -> {
+                    if (isFinishing() || !isRadioPlaying) return;
+                    if (stationName != null && !stationName.isEmpty()) {
+                        setTrackText(null, stationName);
+                    }
+                });
+            }
+        });
+        topwayRadio.start();
+    }
+
     private void sendRadioHardwareBroadcasts(String freqStr) {
+        int tenKhz = TopwayRadio.parseMhzToTenKhz(freqStr);
+        if (tenKhz > 0) prefHelper.setRadioFreqTenKhz(tenKhz);
+        if (topwayRadio != null && TopwayRadio.isAvailable()) {
+            topwayRadio.play(tenKhz > 0 ? tenKhz : prefHelper.getRadioFreqTenKhz());
+            return;
+        }
         try {
             int freqKhz = 87500;
             try {
                 freqKhz = (int) (Double.parseDouble(freqStr) * 1000);
             } catch (Exception ignored) {}
 
-            // Topway / Allwinner T3 hardware tuner broadcasts
+            // Fallback broadcasts for non-Topway head units
             sendBroadcast(new Intent("com.ts.radio.start"));
             sendBroadcast(new Intent("com.ts.radio.play"));
             sendBroadcast(new Intent("com.ts.radio.tune").putExtra("freq", freqKhz));
-
-            // Allwinner specific tuner intents
             sendBroadcast(new Intent("com.allwinner.radio.power"));
             sendBroadcast(new Intent("com.allwinner.radio.play"));
             sendBroadcast(new Intent("com.allwinner.radio.tune").putExtra("freq", freqKhz));
-
-            // Microntek / Rockchip / PX head units
             sendBroadcast(new Intent("com.microntek.radio.power"));
             sendBroadcast(new Intent("com.microntek.radio.tune").putExtra("freq", freqKhz));
             sendBroadcast(new Intent("com.microntek.media.key").putExtra("keycode", KeyEvent.KEYCODE_MEDIA_PLAY));
-
-            // SYU / FYT / Joying head units
             sendBroadcast(new Intent("com.syu.radio.play"));
             sendBroadcast(new Intent("com.syu.radio.tune").putExtra("freq", freqKhz));
-
-            // HCT / MCU hardware broadcast key
             sendBroadcast(new Intent("action.hct.media.key").putExtra("keycode", KeyEvent.KEYCODE_MEDIA_PLAY));
-
-            // Standard Android FM Tuner intent
             sendBroadcast(new Intent("com.android.fm.play"));
             sendBroadcast(new Intent("com.android.radio.PLAY"));
         } catch (Exception ignored) {}
     }
 
     private void sendRadioTuneBroadcasts(String freqStr) {
+        int tenKhz = TopwayRadio.parseMhzToTenKhz(freqStr);
+        if (tenKhz > 0) prefHelper.setRadioFreqTenKhz(tenKhz);
+        if (topwayRadio != null && TopwayRadio.isAvailable() && tenKhz > 0) {
+            topwayRadio.tune(tenKhz);
+            return;
+        }
         try {
             int freqKhz = (int) (Double.parseDouble(freqStr) * 1000);
             sendBroadcast(new Intent("com.ts.radio.tune").putExtra("freq", freqKhz));
@@ -1713,6 +1930,10 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void sendRadioHardwarePauseBroadcasts() {
+        if (topwayRadio != null && TopwayRadio.isAvailable()) {
+            topwayRadio.pause();
+            return;
+        }
         try {
             sendBroadcast(new Intent("com.ts.radio.stop"));
             sendBroadcast(new Intent("com.ts.radio.pause"));
@@ -1859,6 +2080,7 @@ public class MainActivity extends AppCompatActivity {
             if (lastPhoneName != null) {
                 showPhoneState(lastPhoneName, lastPhoneDetail, lastPhoneStatus, lastPhoneStatusColor, lastPhoneConnected);
             }
+            if (viewMaps != null) refreshRecentPlaces();
         }
         applyWallpaper();
         applyStatusBar();
@@ -2451,6 +2673,7 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onHeadingUpdated(String headingText, float bearingDegrees) {
                 runOnUiThread(() -> {
+                    lastHeadingText = headingText;
                     tvHeading.setText(headingText);
                     if (tvNavHeadingBig != null) {
                         tvNavHeadingBig.setText(headingText);
@@ -2472,15 +2695,16 @@ public class MainActivity extends AppCompatActivity {
                     lastLocationText = locSb.toString();
                     TextView about = viewSetup != null ? viewSetup.findViewById(R.id.tvSetLocation) : null;
                     if (about != null) about.setText(lastLocationText);
+                    if (Float.isNaN(accuracyMeters)) {
+                        lastGpsAccuracyText = "GPS fix";
+                        lastGpsDotColor = R.color.ad_ok;
+                    } else {
+                        lastGpsAccuracyText = accuracyMeters <= 10 ? "GPS good" : accuracyMeters <= 30 ? "GPS weak" : "GPS poor";
+                        lastGpsDotColor = accuracyMeters <= 30 ? R.color.ad_ok : R.color.ad_caution;
+                    }
                     if (tvNavAccuracy != null) {
-                        if (Float.isNaN(accuracyMeters)) {
-                            tvNavAccuracy.setText("GPS fix");
-                            if (viewMaps != null) setDot(viewMaps.findViewById(R.id.ivNavGpsDot), R.color.ad_ok);
-                        } else {
-                            tvNavAccuracy.setText(accuracyMeters <= 10 ? "GPS good" : accuracyMeters <= 30 ? "GPS weak" : "GPS poor");
-                            if (viewMaps != null) setDot(viewMaps.findViewById(R.id.ivNavGpsDot),
-                                    accuracyMeters <= 30 ? R.color.ad_ok : R.color.ad_caution);
-                        }
+                        tvNavAccuracy.setText(lastGpsAccuracyText);
+                        if (viewMaps != null) setDot(viewMaps.findViewById(R.id.ivNavGpsDot), lastGpsDotColor);
                     }
                     if (thermometerWatcher != null && Math.abs(latitude) > 0.01 && Math.abs(longitude) > 0.01) {
                         thermometerWatcher.onLocationUpdated(latitude, longitude);
@@ -2498,8 +2722,11 @@ public class MainActivity extends AppCompatActivity {
                     } else {
                         distText = String.format(Locale.US, "Trip %.1f km", distanceKm);
                     }
+                    String durText = String.format(Locale.US, "%d min", elapsedMinutes);
+                    lastTripDistText = distText;
+                    lastTripDurationText = durText;
                     tvTripDistance.setText(distText);
-                    tvTripTime.setText(String.format(Locale.US, "%d min", elapsedMinutes));
+                    tvTripTime.setText(durText);
                     TextView avg = viewDash != null ? viewDash.findViewById(R.id.tvAvgSpeed) : null;
                     if (avg != null) {
                         double hours = elapsedMinutes / 60.0;
@@ -2510,7 +2737,7 @@ public class MainActivity extends AppCompatActivity {
                         tvNavTripDist.setText(distText);
                     }
                     if (tvNavTripDuration != null) {
-                        tvNavTripDuration.setText(String.format(Locale.US, "%d min", elapsedMinutes));
+                        tvNavTripDuration.setText(durText);
                     }
                 });
             }
@@ -2519,9 +2746,13 @@ public class MainActivity extends AppCompatActivity {
             public void onGpsStatusChanged(boolean hasFix, int satelliteCount) {
                 runOnUiThread(() -> {
                     setDot(findViewById(R.id.ivGpsDot), hasFix ? R.color.ad_ok : R.color.ad_label_3);
-                    if (!hasFix && tvNavAccuracy != null) {
-                        tvNavAccuracy.setText("GPS none");
-                        if (viewMaps != null) setDot(viewMaps.findViewById(R.id.ivNavGpsDot), R.color.ad_label_3);
+                    if (!hasFix) {
+                        lastGpsAccuracyText = "GPS none";
+                        lastGpsDotColor = R.color.ad_label_3;
+                        if (tvNavAccuracy != null) {
+                            tvNavAccuracy.setText(lastGpsAccuracyText);
+                            if (viewMaps != null) setDot(viewMaps.findViewById(R.id.ivNavGpsDot), lastGpsDotColor);
+                        }
                     }
                 });
             }
@@ -3469,6 +3700,7 @@ public class MainActivity extends AppCompatActivity {
         if (gpsManager != null) gpsManager.stop();
         if (btWatcher != null) btWatcher.stop();
         if (thermometerWatcher != null) thermometerWatcher.stop();
+        if (topwayRadio != null) topwayRadio.stop();
         cleanupDialogBtReceivers();
         if (deviceSelectorDialog != null && deviceSelectorDialog.isShowing()) {
             deviceSelectorDialog.dismiss();

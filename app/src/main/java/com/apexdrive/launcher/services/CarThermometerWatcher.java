@@ -62,7 +62,7 @@ public class CarThermometerWatcher implements SensorEventListener {
     private SensorManager sensorManager;
     private Sensor tempSensor;
     private BroadcastReceiver canbusReceiver;
-    private TwCarData.LiveListener twTempListener;
+    private TwBus.Listener twTempListener;
     private final Handler pollHandler = new Handler(Looper.getMainLooper());
     private boolean useFahrenheit = false;
     private boolean stopped = false;
@@ -242,23 +242,22 @@ public class CarThermometerWatcher implements SensorEventListener {
             context.registerReceiver(canbusReceiver, filter);
         } catch (Exception ignored) {}
 
-        // Topway (Allwinner T3) live CANbus exterior temperature on TWUtil 0x0508 (verified from com.tw.carinfoservice).
+        // Topway (Allwinner T3) live CANbus exterior temperature on shared TwBus (0x0508).
         if (TwCarData.isAvailable()) {
-            twTempListener = new TwCarData.LiveListener(
-                    "apexdrive-temp",
-                    new short[]{TwCarData.ID_OUTSIDE_TEMP},
-                    (id, arg1, arg2, obj) -> {
-                        if (stopped || id != (TwCarData.ID_OUTSIDE_TEMP & 0xFFFF)) return;
-                        final float c = TwCarData.parseOutsideTempCelsius(obj);
-                        if (Float.isNaN(c)) return;
-                        pollHandler.post(() -> {
-                            if (stopped) return;
-                            lastBroadcastAt = SystemClock.elapsedRealtime();
-                            foundKey = "TWUtil 0x0508";
-                            acceptVehicleValue(c);
-                        });
-                    });
-            twTempListener.start();
+            twTempListener = (id, arg1, arg2, obj) -> {
+                if (stopped || id != (TwCarData.ID_OUTSIDE_TEMP & 0xFFFF)) return;
+                final float c = TwCarData.parseOutsideTempCelsius(obj);
+                if (Float.isNaN(c)) return;
+                pollHandler.post(() -> {
+                    if (stopped) return;
+                    lastBroadcastAt = SystemClock.elapsedRealtime();
+                    foundTable = null;
+                    foundKey = "TWUtil 0x0508";
+                    note("TWUtil 0x0508=" + c + " C");
+                    acceptVehicleValue(c);
+                });
+            };
+            TwBus.getInstance().addListener(twTempListener);
         }
 
         pollCanSettings();
@@ -477,7 +476,7 @@ public class CarThermometerWatcher implements SensorEventListener {
     }
 
     private void pollCanSettings() {
-        if (foundKey != null && readSettingsKey(foundTable, foundKey)) return;
+        if (foundTable != null && foundKey != null && readSettingsKey(foundTable, foundKey)) return;
         long now = SystemClock.elapsedRealtime();
         if (lastSettingsScanAt == 0 || now - lastSettingsScanAt >= SETTINGS_SCAN_MS) {
             lastSettingsScanAt = now;
@@ -564,7 +563,7 @@ public class CarThermometerWatcher implements SensorEventListener {
         sb.append("Showing: ").append(Float.isNaN(displayedC) ? "no reading" : displayedC + " C")
                 .append(" from ").append(displayedCondition).append('\n');
         sb.append("Vehicle key: ").append(foundKey == null ? "none found"
-                : foundTable.getLastPathSegment() + "/" + foundKey).append('\n');
+                : (foundTable != null ? foundTable.getLastPathSegment() + "/" : "") + foundKey).append('\n');
         sb.append("Last vehicle broadcast: ").append(lastBroadcastAt == 0 ? "never"
                 : (SystemClock.elapsedRealtime() - lastBroadcastAt) / 1000 + " s ago").append('\n');
         for (String l : history) sb.append(l).append('\n');
@@ -719,7 +718,7 @@ public class CarThermometerWatcher implements SensorEventListener {
             canbusReceiver = null;
         }
         if (twTempListener != null) {
-            twTempListener.stop();
+            TwBus.getInstance().removeListener(twTempListener);
             twTempListener = null;
         }
     }

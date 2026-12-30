@@ -35,6 +35,15 @@ public class MediaSyncService extends NotificationListenerService {
     public static final String EXTRA_TRACK_ARTIST = "extra_track_artist";
     public static final String EXTRA_IS_PLAYING = "extra_is_playing";
 
+    public static final String ACTION_TW_BTMUSIC_SEND = "com.txznet.launcher.btmusic.action.send";
+    public static final String ACTION_TW_BTMUSIC_RECV = "com.txznet.launcher.btmusic.action.recv";
+    public static final int TW_BTMUSIC_CMD_PLAY = 4;
+    public static final int TW_BTMUSIC_CMD_PAUSE = 5;
+    public static final int TW_BTMUSIC_CMD_NEXT = 6;
+    public static final int TW_BTMUSIC_CMD_PREV = 7;
+    public static final int TW_BTMUSIC_CMD_QUERY = 8;
+    public static final int TW_BT_CMD_OPEN_MUSIC = 8;
+
     // Cleared in onListenerDisconnected / onDestroy so controls never target a dead session.
     private static volatile MediaController sActiveController = null;
     private MediaSessionManager mediaSessionManager;
@@ -202,6 +211,12 @@ public class MediaSyncService extends NotificationListenerService {
 
                 // A real media session wins over vendor broadcasts while it is playing.
                 if (isSessionPlaying()) return;
+                if (ACTION_TW_BTMUSIC_RECV.equals(intent.getAction())) {
+                    if (track != null && !track.trim().isEmpty()) {
+                        holder.publish(track.trim(), artist != null ? artist.trim() : "", null, true, null, "com.tw.bt");
+                    }
+                    return;
+                }
                 if (track != null && !track.trim().isEmpty()) {
                     // No invented artist text and no art: vendor sources only give strings.
                     holder.publish(track, artist, null, playing, null, null);
@@ -210,6 +225,7 @@ public class MediaSyncService extends NotificationListenerService {
         };
 
         IntentFilter filter = new IntentFilter();
+        filter.addAction(ACTION_TW_BTMUSIC_RECV);
         filter.addAction("com.android.music.metachanged");
         filter.addAction("com.android.music.playstatechanged");
         filter.addAction("com.android.music.playbackcomplete");
@@ -359,6 +375,30 @@ public class MediaSyncService extends NotificationListenerService {
         }
     }
 
+    /** Asks com.tw.bt to broadcast its current Bluetooth track title/artist. */
+    public static void queryTopwayBtTrack(Context context) {
+        if (context == null || !TwCarData.isAvailable()) return;
+        try {
+            context.sendBroadcast(new Intent(ACTION_TW_BTMUSIC_SEND).putExtra("action", TW_BTMUSIC_CMD_QUERY));
+        } catch (Exception ignored) {}
+    }
+
+    /** Switches Topway Bluetooth to its BT music mode via com.tw.bt's launcher bridge. */
+    public static void openTopwayBtMusic(Context context) {
+        if (context == null || !TwCarData.isAvailable()) return;
+        try {
+            context.sendBroadcast(new Intent(BluetoothWatcher.ACTION_TW_BT_SEND).putExtra("action", TW_BT_CMD_OPEN_MUSIC));
+            queryTopwayBtTrack(context);
+        } catch (Exception ignored) {}
+    }
+
+    private static void sendTopwayBtMusicCmd(Context context, int action) {
+        if (context == null || !TwCarData.isAvailable()) return;
+        try {
+            context.sendBroadcast(new Intent(ACTION_TW_BTMUSIC_SEND).putExtra("action", action));
+        } catch (Exception ignored) {}
+    }
+
     /** Pauses playback. One path: the active session, else a single PAUSE key. */
     public static void pauseAllMedia(Context context) {
         MediaController controller = sActiveController;
@@ -368,6 +408,7 @@ public class MediaSyncService extends NotificationListenerService {
                 return;
             } catch (Exception ignored) {}
         }
+        sendTopwayBtMusicCmd(context, TW_BTMUSIC_CMD_PAUSE);
         dispatchMediaKey(context, KeyEvent.KEYCODE_MEDIA_PAUSE);
     }
 
@@ -386,14 +427,14 @@ public class MediaSyncService extends NotificationListenerService {
                 return;
             } catch (Exception ignored) {}
         }
-        // No session (vendor or Bluetooth source): the toggle key is the only command that
-        // works without knowing the state. Verify in the car how the unit's own player reacts.
+        // On Topway units, com.tw.bt handles AVRCP play/pause via its launcher bridge.
+        sendTopwayBtMusicCmd(context, TW_BTMUSIC_CMD_PLAY);
         dispatchMediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE);
     }
 
     /**
      * Sends one transport command: through the active session if there is one, otherwise a
-     * single key down/up pair. Vendor-specific broadcasts are intentionally gone (P-09, P-76).
+     * single key down/up pair (plus Topway's com.tw.bt AVRCP bridge when on a Topway unit).
      */
     public static void sendMediaKey(Context context, int keyCode) {
         MediaController controller = sActiveController;
@@ -410,6 +451,15 @@ public class MediaSyncService extends NotificationListenerService {
                     default: break;
                 }
             } catch (Exception ignored) {}
+        }
+        if (keyCode == KeyEvent.KEYCODE_MEDIA_NEXT) {
+            sendTopwayBtMusicCmd(context, TW_BTMUSIC_CMD_NEXT);
+        } else if (keyCode == KeyEvent.KEYCODE_MEDIA_PREVIOUS) {
+            sendTopwayBtMusicCmd(context, TW_BTMUSIC_CMD_PREV);
+        } else if (keyCode == KeyEvent.KEYCODE_MEDIA_PLAY) {
+            sendTopwayBtMusicCmd(context, TW_BTMUSIC_CMD_PLAY);
+        } else if (keyCode == KeyEvent.KEYCODE_MEDIA_PAUSE || keyCode == KeyEvent.KEYCODE_MEDIA_STOP) {
+            sendTopwayBtMusicCmd(context, TW_BTMUSIC_CMD_PAUSE);
         }
         dispatchMediaKey(context, keyCode);
     }
