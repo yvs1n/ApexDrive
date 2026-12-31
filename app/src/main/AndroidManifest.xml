@@ -80,11 +80,15 @@
         </receiver>
 
         <!-- Defer EmojiCompatInitializer to post-first-frame idle in MainActivity so cold start skips
-             it while emoji in app labels still render on API 27. ProcessLifecycleInitializer stays on. -->
+             it while emoji in app labels still render on API 27. ProcessLifecycleInitializer stays on.
+             tools:ignore="MissingClass" suppresses a lint false positive: InitializationProvider is a
+             runtime-only transitive dependency of appcompat:1.4.2 and is verified present in release
+             classes.dex (along with AppInitializer, EmojiCompatInitializer, ProcessLifecycleInitializer). -->
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"
             android:exported="false"
+            tools:ignore="MissingClass"
             tools:node="merge">
             <meta-data
                 android:name="androidx.emoji2.text.EmojiCompatInitializer"
