@@ -55,6 +55,7 @@ import com.apexdrive.launcher.utils.WallpaperStore;
 
 import com.apexdrive.launcher.adapters.AppsGridAdapter;
 import com.apexdrive.launcher.models.AppInfo;
+import com.apexdrive.launcher.services.AcOverlayService;
 import com.apexdrive.launcher.services.BluetoothWatcher;
 import com.apexdrive.launcher.services.CarButtonMonitor;
 import com.apexdrive.launcher.services.CarPlayLink;
@@ -1266,6 +1267,8 @@ public class MainActivity extends AppCompatActivity {
             updateClockDetail();
             rescheduleClockTick();
         });
+        refreshAcOverlayRow();
+        onSettingsRow("rowSetAcOverlay", this::handleAcOverlayRowClick);
 
         // Advanced
         onSettingsRow("rowSetFactory", this::openFactorySettings);
@@ -1428,6 +1431,55 @@ public class MainActivity extends AppCompatActivity {
                         + NotificationAccess.adbGrantCommand(this))
                 .setPositiveButton("Close", null)
                 .show();
+    }
+
+    private void refreshAcOverlayRow() {
+        TextView detail = settingsView("tvSetAcOverlay");
+        androidx.appcompat.widget.SwitchCompat sw = settingsView("switchSetAcOverlay");
+        boolean enabled = prefHelper.isAcHudEnabled();
+        boolean permitted = AcOverlayService.canDrawOverlays(this);
+        if (sw != null) sw.setChecked(enabled && permitted);
+        if (detail == null) return;
+        if (!enabled) {
+            detail.setText("Off · tap to enable ApexDrive AC climate HUD");
+        } else if (permitted) {
+            detail.setText("Active over all apps (including CarPlay)");
+        } else {
+            detail.setText("In ApexDrive only · tap to allow over CarPlay & all apps");
+        }
+    }
+
+    private void handleAcOverlayRowClick() {
+        if (!AcOverlayService.canDrawOverlays(this)) {
+            prefHelper.setAcHudEnabled(true);
+            Intent perm = AcOverlayService.createOverlayPermissionIntent(this);
+            if (perm != null) {
+                try {
+                    notifier.show(Notifier.Kind.INFO, "Allow Display over other apps",
+                            "Turn on ApexDrive so AC HUD works over CarPlay");
+                    startActivity(perm);
+                    return;
+                } catch (Exception ignored) {}
+            }
+            new AlertDialog.Builder(this)
+                    .setTitle("Display over other apps")
+                    .setMessage("This head unit doesn't expose the overlay permission screen.\n\nFrom a computer via ADB, run:\n\n"
+                            + AcOverlayService.adbGrantCommand(this))
+                    .setPositiveButton("Close", null)
+                    .show();
+            return;
+        }
+        boolean next = !prefHelper.isAcHudEnabled();
+        prefHelper.setAcHudEnabled(next);
+        if (next) {
+            AcOverlayService.start(this);
+            notifier.show(Notifier.Kind.OK, "System-wide AC HUD enabled", "Shows over CarPlay and all apps");
+        } else {
+            AcOverlayService.stop(this);
+            hideAcHud();
+            notifier.show(Notifier.Kind.INFO, "ApexDrive AC HUD disabled");
+        }
+        refreshAcOverlayRow();
     }
 
     private boolean is24HourClock() {
@@ -1921,6 +1973,9 @@ public class MainActivity extends AppCompatActivity {
 
     private void initAcHud() {
         acHudOverlay = findViewById(R.id.acHudOverlay);
+        if (TwCarData.isAvailable() && prefHelper.isAcHudEnabled() && AcOverlayService.canDrawOverlays(this)) {
+            AcOverlayService.start(this);
+        }
         if (acHudOverlay == null || !TwCarData.isAvailable()) return;
         acHudOverlay.setOnClickListener(v -> hideAcHud());
         acBusListener = (id, arg1, arg2, obj) -> {
@@ -1929,6 +1984,8 @@ public class MainActivity extends AppCompatActivity {
             if (state == null) return;
             runOnUiThread(() -> {
                 if (isFinishing() || !prefHelper.isAcHudEnabled()) return;
+                // When the system-wide overlay service is running, let it draw the single HUD.
+                if (AcOverlayService.isActiveOverAllApps(MainActivity.this)) return;
                 if (lastAcState != null && state.sameRaw(lastAcState)) return;
                 lastAcState = state;
                 showAcHud(state);
@@ -4084,7 +4141,13 @@ public class MainActivity extends AppCompatActivity {
         }
         if (btWatcher != null) btWatcher.forceRefresh();
         if (TopwayBtManager.isAvailable()) TopwayBtManager.getInstance().refreshPairedDevices();
-        if (viewSetup != null) refreshMediaAccessRow();
+        if (TwCarData.isAvailable() && prefHelper.isAcHudEnabled() && AcOverlayService.canDrawOverlays(this)) {
+            AcOverlayService.start(this);
+        }
+        if (viewSetup != null) {
+            refreshMediaAccessRow();
+            refreshAcOverlayRow();
+        }
         rescheduleClockTick();
         clockHandler.removeCallbacks(carPlayLinkPoll);
         clockHandler.post(carPlayLinkPoll);

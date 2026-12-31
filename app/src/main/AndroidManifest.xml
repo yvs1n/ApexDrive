@@ -17,6 +17,8 @@
 
     <!-- System Launcher & Boot Permissions -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission" />
 
     <application
@@ -62,6 +64,11 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <!-- System-wide Floating AC Climate HUD Service (works over CarPlay, Maps & all apps) -->
+        <service
+            android:name=".services.AcOverlayService"
+            android:exported="false" />
 
         <!-- Boot Receiver for Instant Ignition Wake -->
         <receiver

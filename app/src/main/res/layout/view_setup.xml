@@ -696,6 +696,46 @@
                         android:clickable="false"
                         android:focusable="false" />
                 </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/rowSetAcOverlay"
+                    style="@style/Widget.ApexDrive.Row"
+                    android:layout_marginTop="12dp"
+                    android:clickable="true"
+                    android:focusable="true">
+
+                    <ImageView
+                        style="@style/Widget.ApexDrive.RowIcon"
+                        android:src="@drawable/ic_sym_thermostat" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/Widget.ApexDrive.RowTitle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="AC climate popup (over all apps)" />
+
+                        <TextView
+                            android:id="@+id/tvSetAcOverlay"
+                            style="@style/Widget.ApexDrive.RowDetail"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Shows climate HUD over CarPlay and all apps" />
+                    </LinearLayout>
+                    <androidx.appcompat.widget.SwitchCompat
+                        android:id="@+id/switchSetAcOverlay"
+                        style="@style/Widget.ApexDrive.Switch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"
+                        android:clickable="false"
+                        android:focusable="false" />
+                </LinearLayout>
             </LinearLayout>
 
             <ViewStub
