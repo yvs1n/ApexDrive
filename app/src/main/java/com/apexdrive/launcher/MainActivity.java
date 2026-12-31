@@ -75,7 +75,6 @@ import com.apexdrive.launcher.utils.HeadUnitReport;
 import com.apexdrive.launcher.utils.PreferenceHelper;
 import com.apexdrive.launcher.utils.SunTimes;
 
-import java.lang.reflect.Method;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -2591,7 +2590,6 @@ public class MainActivity extends AppCompatActivity {
     private interface BoolPref { boolean get(); }
     private interface BoolSetter { void set(boolean value); }
 
-    private static final String[] TILE_KEYS = {"Drive", "Speed", "Media", "Phone"};
     private static final String[] TILE_IDS = {HomeTiles.DRIVE, HomeTiles.SPEED, HomeTiles.MEDIA, HomeTiles.PHONE};
     private String appliedHomeTiles = HomeTiles.DEFAULT;
     private java.util.Map<String, View> homeTileViews;
