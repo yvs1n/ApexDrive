@@ -2030,13 +2030,9 @@ public class MainActivity extends AppCompatActivity {
             acDriverZone = acHudOverlay.findViewById(R.id.acHudDriverZone);
             acPassengerZone = acHudOverlay.findViewById(R.id.acHudPassengerZone);
             acFanRow = acHudOverlay.findViewById(R.id.llAcFanBars);
-            int[] barIds = {
-                    R.id.acFanBar1, R.id.acFanBar2, R.id.acFanBar3, R.id.acFanBar4,
-                    R.id.acFanBar5, R.id.acFanBar6, R.id.acFanBar7, R.id.acFanBar8
-            };
             float barRadius = dp(6);
-            for (int i = 0; i < barIds.length; i++) {
-                View bar = acHudOverlay.findViewById(barIds[i]);
+            for (int i = 0; i < AcOverlayService.FAN_BAR_IDS.length; i++) {
+                View bar = acHudOverlay.findViewById(AcOverlayService.FAN_BAR_IDS[i]);
                 android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
                 gd.setCornerRadius(barRadius);
                 acFanBarDrawables[i] = gd;
@@ -2068,22 +2064,14 @@ public class MainActivity extends AppCompatActivity {
         if (acHudOverlay == null || s == null) return;
         boolean fahr = isTempFahrenheit();
 
+        if (tvAcModes != null) tvAcModes.setText(s.formatModes());
+        if (tvAcAirflow != null) tvAcAirflow.setText(s.formatAirflowAndFan());
         if (s.powerOn) {
             if (acDriverZone != null) acDriverZone.setVisibility(View.VISIBLE);
             if (acPassengerZone != null) acPassengerZone.setVisibility(View.VISIBLE);
             if (acFanRow != null) acFanRow.setVisibility(View.VISIBLE);
             if (tvAcDriverTemp != null) tvAcDriverTemp.setText(s.formatDriverTemp(fahr));
             if (tvAcPassengerTemp != null) tvAcPassengerTemp.setText(s.formatPassengerTemp(fahr));
-            List<String> badges = s.activeBadges();
-            StringBuilder modeStr = new StringBuilder();
-            for (int i = 0; i < badges.size(); i++) {
-                if (i > 0) modeStr.append(" · ");
-                modeStr.append(badges.get(i));
-            }
-            if (tvAcModes != null) tvAcModes.setText(modeStr.length() > 0 ? modeStr.toString() : "CLIMATE");
-            if (tvAcAirflow != null) {
-                tvAcAirflow.setText(s.formatAirflow() + " · Fan " + s.fanLevel + "/8");
-            }
             int activeCol = color(R.color.ad_accent);
             int inactiveCol = color(R.color.ad_separator);
             for (int i = 0; i < acFanBarDrawables.length; i++) {
@@ -2093,8 +2081,6 @@ public class MainActivity extends AppCompatActivity {
             if (acDriverZone != null) acDriverZone.setVisibility(View.GONE);
             if (acPassengerZone != null) acPassengerZone.setVisibility(View.GONE);
             if (acFanRow != null) acFanRow.setVisibility(View.GONE);
-            if (tvAcModes != null) tvAcModes.setText("CLIMATE OFF");
-            if (tvAcAirflow != null) tvAcAirflow.setText("A/C system turned off");
         }
 
         clockHandler.removeCallbacks(hideAcHudRunnable);

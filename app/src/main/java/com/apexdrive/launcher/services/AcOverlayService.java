@@ -28,8 +28,6 @@ import com.apexdrive.launcher.R;
 import com.apexdrive.launcher.utils.Look;
 import com.apexdrive.launcher.utils.PreferenceHelper;
 
-import java.util.List;
-
 /**
  * Persistent foreground service that displays ApexDrive's sleek AC Climate HUD over ALL apps
  * (including CarPlay / TLINK5, Maps, Spotify, and Android Settings) whenever a live CANbus
@@ -41,6 +39,10 @@ import java.util.List;
  */
 public final class AcOverlayService extends Service {
 
+    public static final int[] FAN_BAR_IDS = {
+            R.id.acFanBar1, R.id.acFanBar2, R.id.acFanBar3, R.id.acFanBar4,
+            R.id.acFanBar5, R.id.acFanBar6, R.id.acFanBar7, R.id.acFanBar8
+    };
     private static final String CHANNEL_ID = "apexdrive_ac_hud";
     private static final int NOTIFICATION_ID = 5609;
     private static final long AUTO_HIDE_MS = 3200L;
@@ -205,13 +207,9 @@ public final class AcOverlayService extends Service {
             fanRow = hudView.findViewById(R.id.llAcFanBars);
             sheetDrawable = new GradientDrawable();
             hudView.setBackground(sheetDrawable);
-            int[] barIds = {
-                    R.id.acFanBar1, R.id.acFanBar2, R.id.acFanBar3, R.id.acFanBar4,
-                    R.id.acFanBar5, R.id.acFanBar6, R.id.acFanBar7, R.id.acFanBar8
-            };
             float barRadius = dp(6);
-            for (int i = 0; i < barIds.length; i++) {
-                View bar = hudView.findViewById(barIds[i]);
+            for (int i = 0; i < FAN_BAR_IDS.length; i++) {
+                View bar = hudView.findViewById(FAN_BAR_IDS[i]);
                 GradientDrawable gd = new GradientDrawable();
                 gd.setCornerRadius(barRadius);
                 fanBarDrawables[i] = gd;
@@ -245,21 +243,14 @@ public final class AcOverlayService extends Service {
                 ? prefHelper.isTempFahrenheit()
                 : PreferenceHelper.UNIT_MPH.equals(prefHelper.getSpeedUnit());
 
+        if (tvModes != null) tvModes.setText(s.formatModes());
+        if (tvAirflow != null) tvAirflow.setText(s.formatAirflowAndFan());
         if (s.powerOn) {
             if (driverZone != null) driverZone.setVisibility(View.VISIBLE);
             if (passZone != null) passZone.setVisibility(View.VISIBLE);
             if (fanRow != null) fanRow.setVisibility(View.VISIBLE);
             if (tvDriver != null) tvDriver.setText(s.formatDriverTemp(fahr));
             if (tvPass != null) tvPass.setText(s.formatPassengerTemp(fahr));
-            List<String> badges = s.activeBadges();
-            StringBuilder modeStr = new StringBuilder();
-            for (int i = 0; i < badges.size(); i++) {
-                if (i > 0) modeStr.append(" · ");
-                modeStr.append(badges.get(i));
-            }
-            if (tvModes != null) tvModes.setText(modeStr.length() > 0 ? modeStr.toString() : "CLIMATE");
-            if (tvAirflow != null) tvAirflow.setText(s.formatAirflow() + " · Fan " + s.fanLevel + "/8");
-
             for (int i = 0; i < fanBarDrawables.length; i++) {
                 fanBarDrawables[i].setColor(i < s.fanLevel ? accent : separator);
             }
@@ -267,8 +258,6 @@ public final class AcOverlayService extends Service {
             if (driverZone != null) driverZone.setVisibility(View.GONE);
             if (passZone != null) passZone.setVisibility(View.GONE);
             if (fanRow != null) fanRow.setVisibility(View.GONE);
-            if (tvModes != null) tvModes.setText("CLIMATE OFF");
-            if (tvAirflow != null) tvAirflow.setText("A/C system turned off");
         }
 
         mainHandler.removeCallbacks(hideRunnable);

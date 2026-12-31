@@ -92,9 +92,14 @@ public class SantaFeAcDecoderTest {
     public void activeBadgesCharacterizesOnEmptyAndOffStates() {
         SantaFeAcDecoder.AcState on = SantaFeAcDecoder.decode(new byte[]{(byte) 0xc4, 0x51, 0x11, 0x11, 0x00, 0x00});
         assertEquals(java.util.Arrays.asList("A/C", "DUAL"), on.activeBadges());
+        assertEquals("A/C · DUAL", on.formatModes());
+        assertEquals("Face · Fan 1/8", on.formatAirflowAndFan());
         SantaFeAcDecoder.AcState bare = SantaFeAcDecoder.decode(new byte[]{(byte) 0x80, 0x51, 0x11, 0x11, 0x00, 0x00});
         assertTrue(bare.activeBadges().isEmpty());
+        assertEquals("CLIMATE", bare.formatModes());
         SantaFeAcDecoder.AcState off = SantaFeAcDecoder.decode(new byte[]{0x04, 0x50, 0x00, 0x00, 0x00, 0x00});
         assertEquals(java.util.Collections.singletonList("OFF"), off.activeBadges());
+        assertEquals("CLIMATE OFF", off.formatModes());
+        assertEquals("A/C system turned off", off.formatAirflowAndFan());
     }
 }

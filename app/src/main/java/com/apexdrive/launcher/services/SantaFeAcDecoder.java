@@ -94,6 +94,22 @@ public final class SantaFeAcDecoder {
             return badges;
         }
 
+        public String formatModes() {
+            if (!powerOn) return "CLIMATE OFF";
+            List<String> badges = activeBadges();
+            if (badges.isEmpty()) return "CLIMATE";
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < badges.size(); i++) {
+                if (i > 0) sb.append(" · ");
+                sb.append(badges.get(i));
+            }
+            return sb.toString();
+        }
+
+        public String formatAirflowAndFan() {
+            return powerOn ? formatAirflow() + " · Fan " + fanLevel + "/8" : "A/C system turned off";
+        }
+
         public boolean sameRaw(AcState other) {
             return other != null && Arrays.equals(this.raw, other.raw);
         }
