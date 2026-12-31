@@ -22,3 +22,6 @@ Thumbs.db
 
 # Build logs
 build.log
+
+# Local performance baseline APKs (never commit binaries)
+perf-baseline/
