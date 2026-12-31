@@ -458,7 +458,7 @@ public class MainActivity extends AppCompatActivity {
         }
 
         // Apply saved speed unit immediately before first GPS fix arrives.
-        boolean isMph = PreferenceHelper.UNIT_MPH.equals(prefHelper.getSpeedUnit());
+        boolean isMph = isMph();
         if (tvSpeedUnit != null) {
             tvSpeedUnit.setText(isMph ? "mph" : "km/h");
         }
@@ -724,7 +724,7 @@ public class MainActivity extends AppCompatActivity {
         }
 
         // Sync live GPS state immediately so lazy inflation never shows stale placeholders.
-        boolean isMph = PreferenceHelper.UNIT_MPH.equals(prefHelper.getSpeedUnit());
+        boolean isMph = isMph();
         if (tvNavHeadingBig != null) tvNavHeadingBig.setText(lastHeadingText);
         if (tvNavAccuracy != null) tvNavAccuracy.setText(lastGpsAccuracyText);
         setDot(viewMaps.findViewById(R.id.ivNavGpsDot), lastGpsDotColor);
@@ -789,9 +789,7 @@ public class MainActivity extends AppCompatActivity {
             btn.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
                     getResources().getDimension(R.dimen.ad_text_label));
             btn.setTypeface(fontMedium());
-            btn.setBackground(skin != null && skin.isActive()
-                    ? skin.background(R.drawable.ad_bg_btn_secondary)
-                    : ContextCompat.getDrawable(this, R.drawable.ad_bg_btn_secondary));
+            btn.setBackground(skinBackground(R.drawable.ad_bg_btn_secondary));
             btn.setPadding(dp(16), 0, dp(16), 0);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, targetH, 1f);
             if (i > 0) lp.setMarginStart(gap);
@@ -1289,8 +1287,8 @@ public class MainActivity extends AppCompatActivity {
         onSettingsRow(R.id.rowSetAutoNight, this::toggleAutoTheme);
         View kmh = settingsView(R.id.segUnitKmh);
         View mph = settingsView(R.id.segUnitMph);
-        kmh.setOnClickListener(v -> { if (prefHelper.getSpeedUnit().equals(PreferenceHelper.UNIT_MPH)) toggleSpeedUnit(); });
-        mph.setOnClickListener(v -> { if (!prefHelper.getSpeedUnit().equals(PreferenceHelper.UNIT_MPH)) toggleSpeedUnit(); });
+        kmh.setOnClickListener(v -> { if (isMph()) toggleSpeedUnit(); });
+        mph.setOnClickListener(v -> { if (!isMph()) toggleSpeedUnit(); });
         onSettingsRow(R.id.rowSetUnits, this::toggleSpeedUnit);
         updateUnitSegment();
         View tempC = settingsView(R.id.segTempC);
@@ -1417,7 +1415,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void updateUnitSegment() {
         if (viewSetup == null) return;
-        boolean mph = prefHelper.getSpeedUnit().equals(PreferenceHelper.UNIT_MPH);
+        boolean mph = isMph();
         TextView kmh = settingsView(R.id.segUnitKmh);
         TextView mphView = settingsView(R.id.segUnitMph);
         TextView detail = settingsView(R.id.tvSetUnits);
@@ -1428,7 +1426,7 @@ public class MainActivity extends AppCompatActivity {
 
     private boolean isTempFahrenheit() {
         if (prefHelper.isTempFahrenheitSet()) return prefHelper.isTempFahrenheit();
-        return PreferenceHelper.UNIT_MPH.equals(prefHelper.getSpeedUnit());
+        return isMph();
     }
 
     private void updateTempUnitSegment() {
@@ -1537,14 +1535,21 @@ public class MainActivity extends AppCompatActivity {
         if (detail != null) detail.setText(is24HourClock() ? "Shows 17:30" : "Shows 5:30 PM");
     }
 
+    private boolean isMph() {
+        return PreferenceHelper.UNIT_MPH.equals(prefHelper.getSpeedUnit());
+    }
+
+    private android.graphics.drawable.Drawable skinBackground(int res) {
+        return skin != null && skin.isActive() ? skin.background(res) : ContextCompat.getDrawable(this, res);
+    }
+
     private void toggleSpeedUnit() {
-        String current = prefHelper.getSpeedUnit();
-        String next = current.equals(PreferenceHelper.UNIT_KMH) ? PreferenceHelper.UNIT_MPH : PreferenceHelper.UNIT_KMH;
+        String next = isMph() ? PreferenceHelper.UNIT_KMH : PreferenceHelper.UNIT_MPH;
         prefHelper.setSpeedUnit(next);
         updateUnitSegment();
         if (tvSpeedUnit != null) tvSpeedUnit.setText(next.toLowerCase(Locale.US));
         if (gpsManager != null) {
-            gpsManager.setUseMph(next.equals(PreferenceHelper.UNIT_MPH));
+            gpsManager.setUseMph(PreferenceHelper.UNIT_MPH.equals(next));
         }
         notifier.show(Notifier.Kind.INFO, "Speedometer set to " + next);
     }
@@ -1552,8 +1557,7 @@ public class MainActivity extends AppCompatActivity {
     private void resetTrip() {
         if (gpsManager != null) {
             gpsManager.resetTrip();
-            boolean isMph = prefHelper.getSpeedUnit().equals(PreferenceHelper.UNIT_MPH);
-            String distText = isMph ? "Trip 0.0 mi" : "Trip 0.0 km";
+            String distText = isMph() ? "Trip 0.0 mi" : "Trip 0.0 km";
             if (tvTripDistance != null) tvTripDistance.setText(distText);
             if (tvTripTime != null) tvTripTime.setText("0 min");
             if (tvNavTripDist != null) tvNavTripDist.setText(distText);
@@ -3296,12 +3300,11 @@ public class MainActivity extends AppCompatActivity {
 
     private void initTelemetry() {
         gpsManager = new GpsTelemetryManager(this);
-        gpsManager.setUseMph(prefHelper.getSpeedUnit().equals(PreferenceHelper.UNIT_MPH));
+        gpsManager.setUseMph(isMph());
         gpsManager.setTelemetryListener(new GpsTelemetryManager.TelemetryListener() {
             @Override
             public void onSpeedUpdated(int speed, String unit) {
                 runOnUiThread(() -> {
-                    boolean mph = prefHelper.getSpeedUnit().equals(PreferenceHelper.UNIT_MPH);
                     tvSpeed.setText(String.valueOf(speed));
                     tvSpeedUnit.setText(unit.toLowerCase(Locale.US));
                 });
@@ -3352,7 +3355,7 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onTripUpdated(double distanceKm, long elapsedMinutes) {
                 runOnUiThread(() -> {
-                    boolean isMph = prefHelper.getSpeedUnit().equals(PreferenceHelper.UNIT_MPH);
+                    boolean isMph = isMph();
                     String distText;
                     if (isMph) {
                         distText = String.format(Locale.US, "Trip %.1f mi", distanceKm * 0.621371);
@@ -3564,10 +3567,7 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setPadding(dp(24), dp(24), dp(24), dp(24));
-        android.graphics.drawable.Drawable sheetBg = skin != null && skin.isActive()
-                ? skin.background(R.drawable.ad_bg_glass_sheet)
-                : ContextCompat.getDrawable(this, R.drawable.ad_bg_glass_sheet);
-        layout.setBackground(sheetBg);
+        layout.setBackground(skinBackground(R.drawable.ad_bg_glass_sheet));
 
         TextView title = new TextView(this);
         title.setText("Calibrate temperature");
@@ -3607,9 +3607,7 @@ public class MainActivity extends AppCompatActivity {
         btnMinus.setText("− 1°");
         btnMinus.setTextSize(22);
         btnMinus.setTextColor(color(R.color.ad_label_1));
-        btnMinus.setBackground(skin != null && skin.isActive()
-                ? skin.background(R.drawable.ad_bg_btn_secondary)
-                : ContextCompat.getDrawable(this, R.drawable.ad_bg_btn_secondary));
+        btnMinus.setBackground(skinBackground(R.drawable.ad_bg_btn_secondary));
         btnMinus.setLayoutParams(new LinearLayout.LayoutParams(0, dp(64), 1f));
         btnMinus.setOnClickListener(v -> {
             tempHolder[0] = Float.isNaN(tempHolder[0]) ? 20f : tempHolder[0] - 1.0f;
@@ -3623,9 +3621,7 @@ public class MainActivity extends AppCompatActivity {
         btnPlus.setText("+ 1°");
         btnPlus.setTextSize(22);
         btnPlus.setTextColor(color(R.color.ad_label_1));
-        btnPlus.setBackground(skin != null && skin.isActive()
-                ? skin.background(R.drawable.ad_bg_btn_secondary)
-                : ContextCompat.getDrawable(this, R.drawable.ad_bg_btn_secondary));
+        btnPlus.setBackground(skinBackground(R.drawable.ad_bg_btn_secondary));
         btnPlus.setLayoutParams(new LinearLayout.LayoutParams(0, dp(64), 1f));
         btnPlus.setOnClickListener(v -> {
             tempHolder[0] = Float.isNaN(tempHolder[0]) ? 20f : tempHolder[0] + 1.0f;
@@ -3642,9 +3638,7 @@ public class MainActivity extends AppCompatActivity {
         btnSyncGps.setAllCaps(false);
         btnSyncGps.setTextSize(18);
         btnSyncGps.setTextColor(color(R.color.ad_label_1));
-        btnSyncGps.setBackground(skin != null && skin.isActive()
-                ? skin.background(R.drawable.ad_bg_btn_secondary)
-                : ContextCompat.getDrawable(this, R.drawable.ad_bg_btn_secondary));
+        btnSyncGps.setBackground(skinBackground(R.drawable.ad_bg_btn_secondary));
         LinearLayout.LayoutParams lpGps = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(64));
         lpGps.setMargins(0, dp(16), 0, 0);
         btnSyncGps.setLayoutParams(lpGps);
@@ -3654,9 +3648,7 @@ public class MainActivity extends AppCompatActivity {
         btnSave.setAllCaps(false);
         btnSave.setTextSize(18);
         btnSave.setTextColor(color(R.color.ad_on_accent));
-        btnSave.setBackground(skin != null && skin.isActive()
-                ? skin.background(R.drawable.ad_bg_btn_primary)
-                : ContextCompat.getDrawable(this, R.drawable.ad_bg_btn_primary));
+        btnSave.setBackground(skinBackground(R.drawable.ad_bg_btn_primary));
         LinearLayout.LayoutParams lpSave = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(64));
         lpSave.setMargins(0, dp(12), 0, 0);
         btnSave.setLayoutParams(lpSave);
