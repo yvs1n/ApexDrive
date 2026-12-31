@@ -99,7 +99,25 @@ public class MainActivity extends AppCompatActivity {
     private TwBus.Listener acBusListener;
     private SantaFeAcDecoder.AcState lastAcState;
     private View acHudOverlay;
+    private TextView tvAcDriverTemp, tvAcPassengerTemp, tvAcModes, tvAcAirflow;
+    private View acDriverZone, acPassengerZone, acFanRow;
+    private final android.graphics.drawable.GradientDrawable[] acFanBarDrawables = new android.graphics.drawable.GradientDrawable[8];
+    private Typeface cachedFontMedium, cachedFontSemibold;
     private final Runnable hideAcHudRunnable = this::hideAcHud;
+
+    private Typeface fontMedium() {
+        if (cachedFontMedium == null) {
+            cachedFontMedium = androidx.core.content.res.ResourcesCompat.getFont(this, R.font.atkinson_next_medium);
+        }
+        return cachedFontMedium;
+    }
+
+    private Typeface fontSemibold() {
+        if (cachedFontSemibold == null) {
+            cachedFontSemibold = androidx.core.content.res.ResourcesCompat.getFont(this, R.font.atkinson_next_semibold);
+        }
+        return cachedFontSemibold;
+    }
 
     private TopwayBtManager.Listener topwayBtListener;
     private AlertDialog addBtDeviceDialog;
@@ -771,7 +789,7 @@ public class MainActivity extends AppCompatActivity {
             btn.setTextColor(color(R.color.ad_label_1));
             btn.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
                     getResources().getDimension(R.dimen.ad_text_label));
-            btn.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(this, R.font.atkinson_next_medium));
+            btn.setTypeface(fontMedium());
             btn.setBackground(skin != null && skin.isActive()
                     ? skin.background(R.drawable.ad_bg_btn_secondary)
                     : ContextCompat.getDrawable(this, R.drawable.ad_bg_btn_secondary));
@@ -1340,8 +1358,7 @@ public class MainActivity extends AppCompatActivity {
             if (on && page == null && "Look".equals(k)) page = inflateLookPage();
             if (item != null) {
                 item.setSelected(on);
-                ((TextView) item).setTypeface(androidx.core.content.res.ResourcesCompat.getFont(this,
-                        on ? R.font.atkinson_next_semibold : R.font.atkinson_next_medium));
+                ((TextView) item).setTypeface(on ? fontSemibold() : fontMedium());
             }
             if (page != null) page.setVisibility(on ? View.VISIBLE : View.GONE);
         }
@@ -2002,6 +2019,27 @@ public class MainActivity extends AppCompatActivity {
 
     private void initAcHud() {
         acHudOverlay = findViewById(R.id.acHudOverlay);
+        if (acHudOverlay != null) {
+            tvAcDriverTemp = acHudOverlay.findViewById(R.id.tvAcDriverTemp);
+            tvAcPassengerTemp = acHudOverlay.findViewById(R.id.tvAcPassengerTemp);
+            tvAcModes = acHudOverlay.findViewById(R.id.tvAcModes);
+            tvAcAirflow = acHudOverlay.findViewById(R.id.tvAcAirflow);
+            acDriverZone = acHudOverlay.findViewById(R.id.acHudDriverZone);
+            acPassengerZone = acHudOverlay.findViewById(R.id.acHudPassengerZone);
+            acFanRow = acHudOverlay.findViewById(R.id.llAcFanBars);
+            int[] barIds = {
+                    R.id.acFanBar1, R.id.acFanBar2, R.id.acFanBar3, R.id.acFanBar4,
+                    R.id.acFanBar5, R.id.acFanBar6, R.id.acFanBar7, R.id.acFanBar8
+            };
+            float barRadius = dp(6);
+            for (int i = 0; i < barIds.length; i++) {
+                View bar = acHudOverlay.findViewById(barIds[i]);
+                android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
+                gd.setCornerRadius(barRadius);
+                acFanBarDrawables[i] = gd;
+                if (bar != null) bar.setBackground(gd);
+            }
+        }
         if (TwCarData.isAvailable() && prefHelper.isAcHudEnabled() && AcOverlayService.canDrawOverlays(this)) {
             AcOverlayService.start(this);
         }
@@ -2026,52 +2064,34 @@ public class MainActivity extends AppCompatActivity {
     private void showAcHud(SantaFeAcDecoder.AcState s) {
         if (acHudOverlay == null || s == null) return;
         boolean fahr = isTempFahrenheit();
-        TextView tvDriver = acHudOverlay.findViewById(R.id.tvAcDriverTemp);
-        TextView tvPass = acHudOverlay.findViewById(R.id.tvAcPassengerTemp);
-        TextView tvModes = acHudOverlay.findViewById(R.id.tvAcModes);
-        TextView tvAirflow = acHudOverlay.findViewById(R.id.tvAcAirflow);
-        View driverZone = acHudOverlay.findViewById(R.id.acHudDriverZone);
-        View passZone = acHudOverlay.findViewById(R.id.acHudPassengerZone);
-        View fanRow = acHudOverlay.findViewById(R.id.llAcFanBars);
 
         if (s.powerOn) {
-            if (driverZone != null) driverZone.setVisibility(View.VISIBLE);
-            if (passZone != null) passZone.setVisibility(View.VISIBLE);
-            if (fanRow != null) fanRow.setVisibility(View.VISIBLE);
-            if (tvDriver != null) tvDriver.setText(s.formatDriverTemp(fahr));
-            if (tvPass != null) tvPass.setText(s.formatPassengerTemp(fahr));
+            if (acDriverZone != null) acDriverZone.setVisibility(View.VISIBLE);
+            if (acPassengerZone != null) acPassengerZone.setVisibility(View.VISIBLE);
+            if (acFanRow != null) acFanRow.setVisibility(View.VISIBLE);
+            if (tvAcDriverTemp != null) tvAcDriverTemp.setText(s.formatDriverTemp(fahr));
+            if (tvAcPassengerTemp != null) tvAcPassengerTemp.setText(s.formatPassengerTemp(fahr));
             List<String> badges = s.activeBadges();
             StringBuilder modeStr = new StringBuilder();
             for (int i = 0; i < badges.size(); i++) {
                 if (i > 0) modeStr.append(" · ");
                 modeStr.append(badges.get(i));
             }
-            if (tvModes != null) tvModes.setText(modeStr.length() > 0 ? modeStr.toString() : "CLIMATE");
-            if (tvAirflow != null) {
-                tvAirflow.setText(s.formatAirflow() + " · Fan " + s.fanLevel + "/8");
+            if (tvAcModes != null) tvAcModes.setText(modeStr.length() > 0 ? modeStr.toString() : "CLIMATE");
+            if (tvAcAirflow != null) {
+                tvAcAirflow.setText(s.formatAirflow() + " · Fan " + s.fanLevel + "/8");
             }
-            int[] barIds = {
-                    R.id.acFanBar1, R.id.acFanBar2, R.id.acFanBar3, R.id.acFanBar4,
-                    R.id.acFanBar5, R.id.acFanBar6, R.id.acFanBar7, R.id.acFanBar8
-            };
             int activeCol = color(R.color.ad_accent);
             int inactiveCol = color(R.color.ad_separator);
-            float barRadius = dp(6);
-            for (int i = 0; i < barIds.length; i++) {
-                View bar = acHudOverlay.findViewById(barIds[i]);
-                if (bar != null) {
-                    android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
-                    gd.setCornerRadius(barRadius);
-                    gd.setColor(i < s.fanLevel ? activeCol : inactiveCol);
-                    bar.setBackground(gd);
-                }
+            for (int i = 0; i < acFanBarDrawables.length; i++) {
+                acFanBarDrawables[i].setColor(i < s.fanLevel ? activeCol : inactiveCol);
             }
         } else {
-            if (driverZone != null) driverZone.setVisibility(View.GONE);
-            if (passZone != null) passZone.setVisibility(View.GONE);
-            if (fanRow != null) fanRow.setVisibility(View.GONE);
-            if (tvModes != null) tvModes.setText("CLIMATE OFF");
-            if (tvAirflow != null) tvAirflow.setText("A/C system turned off");
+            if (acDriverZone != null) acDriverZone.setVisibility(View.GONE);
+            if (acPassengerZone != null) acPassengerZone.setVisibility(View.GONE);
+            if (acFanRow != null) acFanRow.setVisibility(View.GONE);
+            if (tvAcModes != null) tvAcModes.setText("CLIMATE OFF");
+            if (tvAcAirflow != null) tvAcAirflow.setText("A/C system turned off");
         }
 
         clockHandler.removeCallbacks(hideAcHudRunnable);
@@ -2668,6 +2688,7 @@ public class MainActivity extends AppCompatActivity {
                     return;
                 }
                 wallpaperImage = bmp;
+                wallpaperFileExists = true;
                 prefHelper.setLookWallpaper(Look.WALLPAPER_CUSTOM);
                 applyLook(true);
             });
@@ -2880,76 +2901,137 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    private boolean wallpaperFileExists;
+    private boolean wallpaperFileChecked;
+    private int lastAccentSwatchStyle = -1;
+    private boolean lastAccentSwatchNight;
+    private int lastAccentSwatchSelected = -1;
+    private boolean lastWpSwatchNight;
+    private int lastWpSwatchSelected = -1;
+    private int lastWpSwatchAccent;
+    private android.graphics.Bitmap lastWpSwatchBmp;
+
+    private boolean hasSavedWallpaperFile() {
+        if (!wallpaperFileChecked) {
+            wallpaperFileExists = WallpaperStore.exists(this);
+            wallpaperFileChecked = true;
+        }
+        return wallpaperFileExists;
+    }
+
     private void buildAccentSwatches(int selected) {
         LinearLayout strip = settingsView(R.id.lookAccents);
-        strip.removeAllViews();
-        int size = dp(52), gap = dp(7);
+        int curStyle = skin.look().style;
+        boolean curNight = skin.look().night;
+        if (strip.getChildCount() != Look.ACCENT_IDS.length) {
+            strip.removeAllViews();
+            int size = dp(52), gap = dp(7);
+            for (int i = 0; i < Look.ACCENT_IDS.length; i++) {
+                final int id = Look.ACCENT_IDS[i];
+                ImageView sw = new ImageView(this);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
+                if (i > 0) lp.setMarginStart(gap);
+                sw.setLayoutParams(lp);
+                sw.setScaleType(ImageView.ScaleType.CENTER);
+                sw.setContentDescription(i == 0 ? "Accent from the style" : Look.ACCENT_NAMES[i] + " accent");
+                sw.setOnClickListener(v -> {
+                    prefHelper.setAccentColor(id);
+                    applyLook(true);
+                });
+                strip.addView(sw);
+            }
+            lastAccentSwatchStyle = -1;
+        }
+        if (curStyle == lastAccentSwatchStyle && curNight == lastAccentSwatchNight && selected == lastAccentSwatchSelected) {
+            return;
+        }
+        lastAccentSwatchStyle = curStyle;
+        lastAccentSwatchNight = curNight;
+        lastAccentSwatchSelected = selected;
         for (int i = 0; i < Look.ACCENT_IDS.length; i++) {
-            final int id = Look.ACCENT_IDS[i];
-            Look sample = new Look(skin.look().style, id, 1, 0, 1, skin.look().night);
+            Look sample = new Look(curStyle, Look.ACCENT_IDS[i], 1, 0, 1, curNight);
             int fill = sample.color(Look.Token.ACCENT);
-            ImageView sw = new ImageView(this);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
-            if (i > 0) lp.setMarginStart(gap);
-            sw.setLayoutParams(lp);
+            ImageView sw = (ImageView) strip.getChildAt(i);
             sw.setBackground(swatch(fill, i == selected));
-            sw.setScaleType(ImageView.ScaleType.CENTER);
             if (i == 0 || i == selected) {
                 sw.setImageResource(i == selected ? R.drawable.ic_sym_check : R.drawable.ic_sym_palette);
                 ImageViewCompat.setImageTintList(sw, ColorStateList.valueOf(sample.color(Look.Token.ON_ACCENT)));
+            } else {
+                sw.setImageDrawable(null);
             }
-            sw.setContentDescription(i == 0 ? "Accent from the style" : Look.ACCENT_NAMES[i] + " accent");
-            sw.setOnClickListener(v -> {
-                prefHelper.setAccentColor(id);
-                applyLook(true);
-            });
-            strip.addView(sw);
         }
     }
 
     private void buildWallpaperSwatches(int selected) {
         LinearLayout strip = settingsView(R.id.lookWallpapers);
-        strip.removeAllViews();
-        int w = dp(96), h = dp(64), gap = dp(12);
+        boolean hasImage = wallpaperImage != null || hasSavedWallpaperFile();
+        boolean curNight = skin.look().night;
         float radius = dp(12);
-        boolean hasImage = wallpaperImage != null || WallpaperStore.exists(this);
-        for (int i = 0; i < Look.WALLPAPER_NAMES.length; i++) {
-            final int wp = i;
-            FrameLayout sw = new FrameLayout(this);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w, h);
-            if (i > 0) lp.setMarginStart(gap);
-            sw.setLayoutParams(lp);
-            android.graphics.drawable.Drawable art = i == Look.WALLPAPER_CUSTOM && wallpaperImage == null
-                    ? new android.graphics.drawable.ColorDrawable(color(R.color.ad_surface_3))
-                    : skin.wallpaper(i, wallpaperImage);
-            sw.setBackground(art);
-            sw.setOutlineProvider(new android.view.ViewOutlineProvider() {
-                @Override
-                public void getOutline(View view, android.graphics.Outline outline) {
-                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radius);
+        if (strip.getChildCount() != Look.WALLPAPER_NAMES.length) {
+            strip.removeAllViews();
+            int w = dp(96), h = dp(64), gap = dp(12);
+            for (int i = 0; i < Look.WALLPAPER_NAMES.length; i++) {
+                final int wp = i;
+                FrameLayout sw = new FrameLayout(this);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w, h);
+                if (i > 0) lp.setMarginStart(gap);
+                sw.setLayoutParams(lp);
+                sw.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                    @Override
+                    public void getOutline(View view, android.graphics.Outline outline) {
+                        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radius);
+                    }
+                });
+                sw.setClipToOutline(true);
+                sw.setContentDescription(Look.WALLPAPER_NAMES[i] + " wallpaper");
+                sw.setOnClickListener(v -> {
+                    if (wp == Look.WALLPAPER_CUSTOM && (wp == prefHelper.getLookWallpaper() || !hasSavedWallpaperFile())) {
+                        pickWallpaperImage();
+                        return;
+                    }
+                    prefHelper.setLookWallpaper(wp);
+                    applyLook(true);
+                });
+                if (i == Look.WALLPAPER_CUSTOM) {
+                    ImageView icon = new ImageView(this);
+                    sw.addView(icon, new FrameLayout.LayoutParams(dp(32), dp(32), Gravity.CENTER));
                 }
-            });
-            sw.setClipToOutline(true);
-            android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
-            ring.setCornerRadius(radius);
-            ring.setStroke(dp(i == selected ? 4 : 1), color(i == selected ? R.color.ad_accent : R.color.ad_separator));
-            sw.setForeground(ring);
-            if (i == Look.WALLPAPER_CUSTOM && (wallpaperImage == null || i == selected)) {
-                ImageView icon = new ImageView(this);
-                icon.setImageResource(hasImage && wallpaperImage != null ? R.drawable.ic_sym_wallpaper : R.drawable.ic_sym_add);
-                ImageViewCompat.setImageTintList(icon, ColorStateList.valueOf(color(R.color.ad_label_1)));
-                sw.addView(icon, new FrameLayout.LayoutParams(dp(32), dp(32), Gravity.CENTER));
+                strip.addView(sw);
             }
-            sw.setContentDescription(Look.WALLPAPER_NAMES[i] + " wallpaper");
-            sw.setOnClickListener(v -> {
-                if (wp == Look.WALLPAPER_CUSTOM && (wp == prefHelper.getLookWallpaper() || !WallpaperStore.exists(this))) {
-                    pickWallpaperImage();
-                    return;
+            lastWpSwatchSelected = -1;
+        }
+        int curAccent = color(R.color.ad_accent);
+        boolean artChanged = (curNight != lastWpSwatchNight) || (wallpaperImage != lastWpSwatchBmp);
+        boolean selChanged = (selected != lastWpSwatchSelected) || (curAccent != lastWpSwatchAccent);
+        if (!artChanged && !selChanged) return;
+        lastWpSwatchNight = curNight;
+        lastWpSwatchBmp = wallpaperImage;
+        lastWpSwatchSelected = selected;
+        lastWpSwatchAccent = curAccent;
+        for (int i = 0; i < Look.WALLPAPER_NAMES.length; i++) {
+            FrameLayout sw = (FrameLayout) strip.getChildAt(i);
+            if (artChanged || i == Look.WALLPAPER_CUSTOM) {
+                android.graphics.drawable.Drawable art = i == Look.WALLPAPER_CUSTOM && wallpaperImage == null
+                        ? new android.graphics.drawable.ColorDrawable(color(R.color.ad_surface_3))
+                        : skin.wallpaper(i, wallpaperImage);
+                sw.setBackground(art);
+            }
+            android.graphics.drawable.GradientDrawable ring = (android.graphics.drawable.GradientDrawable) sw.getForeground();
+            if (ring == null) {
+                ring = new android.graphics.drawable.GradientDrawable();
+                ring.setCornerRadius(radius);
+                sw.setForeground(ring);
+            }
+            ring.setStroke(dp(i == selected ? 4 : 1), color(i == selected ? R.color.ad_accent : R.color.ad_separator));
+            if (i == Look.WALLPAPER_CUSTOM) {
+                ImageView icon = (ImageView) sw.getChildAt(0);
+                boolean showIcon = (wallpaperImage == null || i == selected);
+                icon.setVisibility(showIcon ? View.VISIBLE : View.GONE);
+                if (showIcon) {
+                    icon.setImageResource(hasImage && wallpaperImage != null ? R.drawable.ic_sym_wallpaper : R.drawable.ic_sym_add);
+                    ImageViewCompat.setImageTintList(icon, ColorStateList.valueOf(color(R.color.ad_label_1)));
                 }
-                prefHelper.setLookWallpaper(wp);
-                applyLook(true);
-            });
-            strip.addView(sw);
+            }
         }
     }
 
@@ -3088,8 +3170,8 @@ public class MainActivity extends AppCompatActivity {
                 R.drawable.ic_sym_music_note, R.drawable.ic_sym_apps, R.drawable.ic_sym_settings};
         int[] filled = {R.drawable.ic_sym_home_fill, R.drawable.ic_sym_phone_iphone, R.drawable.ic_sym_map_fill,
                 R.drawable.ic_sym_music_note_fill, R.drawable.ic_sym_apps_fill, R.drawable.ic_sym_settings_fill};
-        android.graphics.Typeface semibold = androidx.core.content.res.ResourcesCompat.getFont(this, R.font.atkinson_next_semibold);
-        android.graphics.Typeface medium = androidx.core.content.res.ResourcesCompat.getFont(this, R.font.atkinson_next_medium);
+        android.graphics.Typeface semibold = fontSemibold();
+        android.graphics.Typeface medium = fontMedium();
         for (int i = 0; i < buttons.length; i++) {
             boolean on = buttons[i] == activeRailBtn;
             buttons[i].setSelected(on);
@@ -3465,7 +3547,7 @@ public class MainActivity extends AppCompatActivity {
         title.setText("Calibrate temperature");
         title.setTextColor(color(R.color.ad_label_1));
         title.setTextSize(22);
-        title.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(this, R.font.atkinson_next_semibold));
+        title.setTypeface(fontSemibold());
         layout.addView(title);
 
         // With no reading there is nothing to calibrate: the driver sets the temperature instead.
@@ -3485,7 +3567,7 @@ public class MainActivity extends AppCompatActivity {
         updateTempDisplay(tvCurrentVal, tempHolder[0], isFahr);
         tvCurrentVal.setTextSize(48);
         tvCurrentVal.setTextColor(color(R.color.ad_label_1));
-        tvCurrentVal.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(this, R.font.atkinson_next_semibold));
+        tvCurrentVal.setTypeface(fontSemibold());
         tvCurrentVal.setGravity(Gravity.CENTER);
         tvCurrentVal.setPadding(0, 0, 0, dp(16));
         layout.addView(tvCurrentVal);

@@ -41,6 +41,10 @@ public final class TwBus {
     private HandlerThread thread;
     private Handler handler;
     private volatile Object tw;
+    private volatile Object mWrite2;
+    private volatile Object mWrite3;
+    private volatile Object mWrite4;
+    private static final Object MISSING_METHOD = new Object();
     private volatile boolean started;
     private volatile boolean openOk;
     private volatile String status = "not started";
@@ -153,12 +157,36 @@ public final class TwBus {
         return sb.toString();
     }
 
+    private Method cachedWriteMethod(int arity) {
+        Object inst = tw;
+        if (inst == null) return null;
+        Object cached = arity == 2 ? mWrite2 : (arity == 3 ? mWrite3 : mWrite4);
+        if (cached != null) return cached == MISSING_METHOD ? null : (Method) cached;
+        try {
+            Method m = arity == 2
+                    ? inst.getClass().getMethod("write", int.class, int.class)
+                    : arity == 3
+                    ? inst.getClass().getMethod("write", int.class, int.class, int.class)
+                    : inst.getClass().getMethod("write", int.class, int.class, int.class, Object.class);
+            if (arity == 2) mWrite2 = m;
+            else if (arity == 3) mWrite3 = m;
+            else mWrite4 = m;
+            return m;
+        } catch (Throwable t) {
+            if (arity == 2) mWrite2 = MISSING_METHOD;
+            else if (arity == 3) mWrite3 = MISSING_METHOD;
+            else mWrite4 = MISSING_METHOD;
+            return null;
+        }
+    }
+
     /** Sends a TWUtil write(int, int) on the shared handle when open. */
     public int write(int what, int arg1) {
         Object inst = tw;
         if (inst == null || !openOk) return -1;
+        Method m = cachedWriteMethod(2);
+        if (m == null) return -1;
         try {
-            Method m = inst.getClass().getMethod("write", int.class, int.class);
             Object r = m.invoke(inst, what, arg1);
             return (r instanceof Integer) ? (Integer) r : 0;
         } catch (Throwable t) {
@@ -170,8 +198,9 @@ public final class TwBus {
     public int write(int what, int arg1, int arg2) {
         Object inst = tw;
         if (inst == null || !openOk) return -1;
+        Method m = cachedWriteMethod(3);
+        if (m == null) return -1;
         try {
-            Method m = inst.getClass().getMethod("write", int.class, int.class, int.class);
             Object r = m.invoke(inst, what, arg1, arg2);
             return (r instanceof Integer) ? (Integer) r : 0;
         } catch (Throwable t) {
@@ -183,8 +212,9 @@ public final class TwBus {
     public int write(int what, int arg1, int arg2, Object obj) {
         Object inst = tw;
         if (inst == null || !openOk) return -1;
+        Method m = cachedWriteMethod(4);
+        if (m == null) return -1;
         try {
-            Method m = inst.getClass().getMethod("write", int.class, int.class, int.class, Object.class);
             Object r = m.invoke(inst, what, arg1, arg2, obj);
             return (r instanceof Integer) ? (Integer) r : 0;
         } catch (Throwable t) {

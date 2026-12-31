@@ -62,7 +62,10 @@ public final class Look {
     public static int styleWallpaper(int style) { return STYLE_DEFAULTS[clampStyle(style)][2]; }
 
     /** {token ordinal, colour} pairs laid over the Default palette. Index: style, then 0 = Day, 1 = Night. */
-    private static int[][][] styleOverrides() {
+    // Immutable lookup table; callers only read from it.
+    private static final int[][][] STYLE_OVERRIDES = createStyleOverrides();
+
+    private static int[][][] createStyleOverrides() {
         return new int[][][]{
                 {{}, {}},
                 { // OLED
@@ -191,8 +194,8 @@ public final class Look {
 
     /** Soft glow laid over the top-right of a built-in wallpaper. */
     public static int wallpaperGlow(int wallpaper, boolean night) {
-        int[] stops = wallpaperStops(wallpaper, night);
-        if (stops == null) return 0;
+        if (wallpaper <= WALLPAPER_NONE || wallpaper >= WALLPAPER_CUSTOM) return 0;
+        int[] stops = (night ? WALLPAPER_NIGHT : WALLPAPER_DAY)[wallpaper];
         return night ? withAlpha(stops[2], 0x66) : withAlpha(0xFFFFFFFF, 0x99);
     }
 
@@ -240,7 +243,7 @@ public final class Look {
 
     private int[] resolve() {
         int[] c = (night ? NIGHT : DAY).clone();
-        int[] over = styleOverrides()[style][night ? 1 : 0];
+        int[] over = STYLE_OVERRIDES[style][night ? 1 : 0];
         for (int i = 0; i < over.length; i += 2) c[over[i]] = over[i + 1];
 
         int a = accentIndex(accent);

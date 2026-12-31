@@ -73,6 +73,9 @@ public final class Skin implements LayoutInflater.Factory2 {
     private final float density;
     private Look look;
     private boolean active;
+    // Cached ConstantStates for the active Look; cleared whenever Look changes.
+    // Callers receive newDrawable().mutate() so state never bleeds across views.
+    private final android.util.SparseArray<Drawable.ConstantState> bgStateCache = new android.util.SparseArray<>();
 
     public Skin(Context context, AppCompatDelegate delegate, Look look) {
         this.context = context;
@@ -82,6 +85,9 @@ public final class Skin implements LayoutInflater.Factory2 {
     }
 
     public void setLook(Look look) {
+        if (this.look == null || !look.sameSkin(this.look)) {
+            bgStateCache.clear();
+        }
         this.look = look;
         this.active = !look.isResourceLook();
     }
@@ -257,6 +263,20 @@ public final class Skin implements LayoutInflater.Factory2 {
 
     /** Builds the look's version of a background resource, or null to leave it as inflated. */
     public Drawable background(int res) {
+        Drawable.ConstantState cached = bgStateCache.get(res);
+        if (cached != null) {
+            return cached.newDrawable(context.getResources()).mutate();
+        }
+        Drawable built = buildBackground(res);
+        if (built != null) {
+            Drawable.ConstantState cs = built.getConstantState();
+            if (cs != null) bgStateCache.put(res, cs);
+            return built.mutate();
+        }
+        return null;
+    }
+
+    private Drawable buildBackground(int res) {
         if (isColor(res)) return new ColorDrawable(color(res));
         Resources r = context.getResources();
         float tile = radius(r, R.dimen.ad_radius_tile);

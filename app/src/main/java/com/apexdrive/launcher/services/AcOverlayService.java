@@ -53,6 +53,11 @@ public final class AcOverlayService extends Service {
     private TwBus.Listener busListener;
     private SantaFeAcDecoder.AcState lastState;
     private View hudView;
+    private TextView tvDriver, tvPass, tvModes, tvAirflow;
+    private View driverZone, passZone, fanRow;
+    private final GradientDrawable[] fanBarDrawables = new GradientDrawable[8];
+    private GradientDrawable sheetDrawable;
+    private Look lastStyledLook;
     private boolean attached = false;
 
     private final Runnable hideRunnable = this::hideHud;
@@ -191,42 +196,54 @@ public final class AcOverlayService extends Service {
             Context themed = new ContextThemeWrapper(this, R.style.Theme_ApexDrive);
             hudView = LayoutInflater.from(themed).inflate(R.layout.overlay_ac_hud, null);
             hudView.setOnClickListener(v -> hideHud());
+            tvDriver = hudView.findViewById(R.id.tvAcDriverTemp);
+            tvPass = hudView.findViewById(R.id.tvAcPassengerTemp);
+            tvModes = hudView.findViewById(R.id.tvAcModes);
+            tvAirflow = hudView.findViewById(R.id.tvAcAirflow);
+            driverZone = hudView.findViewById(R.id.acHudDriverZone);
+            passZone = hudView.findViewById(R.id.acHudPassengerZone);
+            fanRow = hudView.findViewById(R.id.llAcFanBars);
+            sheetDrawable = new GradientDrawable();
+            hudView.setBackground(sheetDrawable);
+            int[] barIds = {
+                    R.id.acFanBar1, R.id.acFanBar2, R.id.acFanBar3, R.id.acFanBar4,
+                    R.id.acFanBar5, R.id.acFanBar6, R.id.acFanBar7, R.id.acFanBar8
+            };
+            float barRadius = dp(6);
+            for (int i = 0; i < barIds.length; i++) {
+                View bar = hudView.findViewById(barIds[i]);
+                GradientDrawable gd = new GradientDrawable();
+                gd.setCornerRadius(barRadius);
+                fanBarDrawables[i] = gd;
+                if (bar != null) bar.setBackground(gd);
+            }
         }
 
-        // Style dynamically from the user's saved ApexDrive Look (Night/Day, Accent, Radius, Opacity)
+        // Style dynamically from the user's saved ApexDrive Look (only when Look changes)
         boolean night = isNightSaved();
         Look look = prefHelper.getLook(night);
-        int bgFill = look.color(Look.Token.GLASS);
-        int border = look.color(Look.Token.GLASS_EDGE);
-        int label1 = look.color(Look.Token.LABEL_1);
-        int label2 = look.color(Look.Token.LABEL_2);
         int accent = look.color(Look.Token.ACCENT);
-        int accentText = look.color(Look.Token.ACCENT_TEXT);
         int separator = look.color(Look.Token.SEPARATOR);
-        float radius = getResources().getDimension(R.dimen.ad_radius_tile) * look.radiusScale();
-
-        GradientDrawable sheet = new GradientDrawable();
-        sheet.setCornerRadius(radius);
-        sheet.setColor(bgFill);
-        sheet.setStroke(Math.max(1, dp(1)), border);
-        hudView.setBackground(sheet);
+        if (!look.sameSkin(lastStyledLook)) {
+            lastStyledLook = look;
+            int bgFill = look.color(Look.Token.GLASS);
+            int border = look.color(Look.Token.GLASS_EDGE);
+            int label1 = look.color(Look.Token.LABEL_1);
+            int label2 = look.color(Look.Token.LABEL_2);
+            int accentText = look.color(Look.Token.ACCENT_TEXT);
+            float radius = getResources().getDimension(R.dimen.ad_radius_tile) * look.radiusScale();
+            sheetDrawable.setCornerRadius(radius);
+            sheetDrawable.setColor(bgFill);
+            sheetDrawable.setStroke(Math.max(1, dp(1)), border);
+            if (tvDriver != null) tvDriver.setTextColor(label1);
+            if (tvPass != null) tvPass.setTextColor(label1);
+            if (tvModes != null) tvModes.setTextColor(accentText);
+            if (tvAirflow != null) tvAirflow.setTextColor(label2);
+        }
 
         boolean fahr = prefHelper.isTempFahrenheitSet()
                 ? prefHelper.isTempFahrenheit()
                 : PreferenceHelper.UNIT_MPH.equals(prefHelper.getSpeedUnit());
-
-        TextView tvDriver = hudView.findViewById(R.id.tvAcDriverTemp);
-        TextView tvPass = hudView.findViewById(R.id.tvAcPassengerTemp);
-        TextView tvModes = hudView.findViewById(R.id.tvAcModes);
-        TextView tvAirflow = hudView.findViewById(R.id.tvAcAirflow);
-        View driverZone = hudView.findViewById(R.id.acHudDriverZone);
-        View passZone = hudView.findViewById(R.id.acHudPassengerZone);
-        View fanRow = hudView.findViewById(R.id.llAcFanBars);
-
-        if (tvDriver != null) tvDriver.setTextColor(label1);
-        if (tvPass != null) tvPass.setTextColor(label1);
-        if (tvModes != null) tvModes.setTextColor(accentText);
-        if (tvAirflow != null) tvAirflow.setTextColor(label2);
 
         if (s.powerOn) {
             if (driverZone != null) driverZone.setVisibility(View.VISIBLE);
@@ -243,19 +260,8 @@ public final class AcOverlayService extends Service {
             if (tvModes != null) tvModes.setText(modeStr.length() > 0 ? modeStr.toString() : "CLIMATE");
             if (tvAirflow != null) tvAirflow.setText(s.formatAirflow() + " · Fan " + s.fanLevel + "/8");
 
-            int[] barIds = {
-                    R.id.acFanBar1, R.id.acFanBar2, R.id.acFanBar3, R.id.acFanBar4,
-                    R.id.acFanBar5, R.id.acFanBar6, R.id.acFanBar7, R.id.acFanBar8
-            };
-            float barRadius = dp(6);
-            for (int i = 0; i < barIds.length; i++) {
-                View bar = hudView.findViewById(barIds[i]);
-                if (bar != null) {
-                    GradientDrawable gd = new GradientDrawable();
-                    gd.setCornerRadius(barRadius);
-                    gd.setColor(i < s.fanLevel ? accent : separator);
-                    bar.setBackground(gd);
-                }
+            for (int i = 0; i < fanBarDrawables.length; i++) {
+                fanBarDrawables[i].setColor(i < s.fanLevel ? accent : separator);
             }
         } else {
             if (driverZone != null) driverZone.setVisibility(View.GONE);

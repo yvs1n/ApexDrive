@@ -67,6 +67,11 @@ public final class TopwayBtManager {
     private HandlerThread thread;
     private Handler handler;
     private volatile Object tw;
+    private volatile Object mWrite1;
+    private volatile Object mWrite2;
+    private volatile Object mWrite4;
+    private volatile Object mWrite5;
+    private static final Object MISSING_METHOD = new Object();
     private volatile boolean started;
     private volatile boolean openOk;
     private volatile String status = "not started";
@@ -444,11 +449,42 @@ public final class TopwayBtManager {
         });
     }
 
+    private Method cachedWriteMethod(int arity) {
+        Object inst = tw;
+        if (inst == null) return null;
+        Object cached = arity == 1 ? mWrite1 : arity == 2 ? mWrite2 : arity == 4 ? mWrite4 : mWrite5;
+        if (cached != null) return cached == MISSING_METHOD ? null : (Method) cached;
+        try {
+            Method m;
+            if (arity == 1) {
+                m = inst.getClass().getMethod("write", int.class);
+            } else if (arity == 2) {
+                m = inst.getClass().getMethod("write", int.class, int.class);
+            } else if (arity == 4) {
+                m = inst.getClass().getMethod("write", int.class, int.class, int.class, Object.class);
+            } else {
+                m = inst.getClass().getMethod("write", int.class, int.class, int.class, Object.class, Object.class);
+            }
+            if (arity == 1) mWrite1 = m;
+            else if (arity == 2) mWrite2 = m;
+            else if (arity == 4) mWrite4 = m;
+            else mWrite5 = m;
+            return m;
+        } catch (Throwable t) {
+            if (arity == 1) mWrite1 = MISSING_METHOD;
+            else if (arity == 2) mWrite2 = MISSING_METHOD;
+            else if (arity == 4) mWrite4 = MISSING_METHOD;
+            else mWrite5 = MISSING_METHOD;
+            return null;
+        }
+    }
+
     private void write1(int what) {
         Object inst = tw;
         if (inst == null || !openOk) return;
+        Method m = cachedWriteMethod(1);
+        if (m == null) return;
         try {
-            Method m = inst.getClass().getMethod("write", int.class);
             m.invoke(inst, what);
         } catch (Throwable ignored) {}
     }
@@ -456,8 +492,9 @@ public final class TopwayBtManager {
     private void write2(int what, int arg1) {
         Object inst = tw;
         if (inst == null || !openOk) return;
+        Method m = cachedWriteMethod(2);
+        if (m == null) return;
         try {
-            Method m = inst.getClass().getMethod("write", int.class, int.class);
             m.invoke(inst, what, arg1);
         } catch (Throwable ignored) {}
     }
@@ -465,12 +502,16 @@ public final class TopwayBtManager {
     private void write5(int what, int arg1, int arg2, Object obj3, Object obj4) {
         Object inst = tw;
         if (inst == null || !openOk) return;
-        try {
-            Method m = inst.getClass().getMethod("write", int.class, int.class, int.class, Object.class, Object.class);
-            m.invoke(inst, what, arg1, arg2, obj3, obj4);
-        } catch (Throwable t) {
+        Method m = cachedWriteMethod(5);
+        if (m != null) {
             try {
-                Method m4 = inst.getClass().getMethod("write", int.class, int.class, int.class, Object.class);
+                m.invoke(inst, what, arg1, arg2, obj3, obj4);
+                return;
+            } catch (Throwable ignored) {}
+        }
+        Method m4 = cachedWriteMethod(4);
+        if (m4 != null) {
+            try {
                 m4.invoke(inst, what, arg1, arg2, obj3);
             } catch (Throwable ignored) {}
         }
