@@ -14,10 +14,6 @@ public final class UnitMath {
         return v < 2 ? 0 : v;
     }
 
-    public static double kmToMiles(double km) {
-        return km * 0.621371;
-    }
-
     public static float celsiusToFahrenheit(float c) {
         return c * 9f / 5f + 32f;
     }

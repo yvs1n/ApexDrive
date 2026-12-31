@@ -653,31 +653,6 @@ public class BluetoothWatcher {
         return twBtAddress;
     }
 
-    /**
-     * Whether audio is currently routed to Bluetooth. This is NOT proof that a phone is connected
-     * (a head unit can route to its own Bluetooth module); do not use it as a connection test.
-     */
-    public boolean isAudioA2dpActive() {
-        try {
-            AudioManager am = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
-            if (am != null) {
-                return am.isBluetoothA2dpOn() || am.isBluetoothScoOn();
-            }
-        } catch (Exception e) {
-            Log.w(TAG, "AudioManager query failed", e);
-        }
-        return false;
-    }
-
-    /**
-     * @deprecated Vendor Settings and properties are no longer trusted. Kept so existing call
-     * sites compile; it now answers from per-device evidence only.
-     */
-    @Deprecated
-    public boolean checkVendorBtConnected() {
-        return connectedDevice != null;
-    }
-
     @SuppressLint("MissingPermission")
     public String getDeviceDisplayName(BluetoothDevice dev) {
         if (dev != null) {

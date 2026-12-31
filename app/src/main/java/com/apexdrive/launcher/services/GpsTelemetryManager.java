@@ -49,10 +49,6 @@ public class GpsTelemetryManager implements LocationListener {
     /** Real receiver state, so the UI can tell "no signal yet" from "permission denied" from "GPS off". */
     public enum GpsState { NO_PERMISSION, PROVIDER_OFF, SEARCHING, FIX }
 
-    public interface StateListener {
-        void onGpsStateChanged(GpsState state, int satellitesUsed);
-    }
-
     /** Fixes less accurate than this are ignored for speed, heading and trip. */
     private static final float MAX_ACCURACY_M = 50f;
     /** Fixes older than this (monotonic clock) are ignored. */
@@ -67,7 +63,6 @@ public class GpsTelemetryManager implements LocationListener {
     private final LocationManager locationManager;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private TelemetryListener listener;
-    private StateListener stateListener;
 
     private boolean isMph = false;
     private boolean started = false;
@@ -102,10 +97,6 @@ public class GpsTelemetryManager implements LocationListener {
 
     public void setTelemetryListener(TelemetryListener listener) {
         this.listener = listener;
-    }
-
-    public void setStateListener(StateListener stateListener) {
-        this.stateListener = stateListener;
     }
 
     public GpsState getGpsState() {
@@ -273,7 +264,6 @@ public class GpsTelemetryManager implements LocationListener {
     }
 
     private void notifyState() {
-        if (stateListener != null) stateListener.onGpsStateChanged(state, satellitesUsed);
         if (listener != null) listener.onGpsStatusChanged(state == GpsState.FIX, satellitesUsed);
     }
 

@@ -28,9 +28,6 @@ import java.util.concurrent.Executors;
 
 public class MediaSyncService extends NotificationListenerService {
 
-    /** @deprecated No longer broadcast (P-40). Observe {@link MediaStateHolder} instead. */
-    @Deprecated
-    public static final String ACTION_MEDIA_UPDATED = "com.apexdrive.launcher.MEDIA_UPDATED";
     public static final String EXTRA_TRACK_TITLE = "extra_track_title";
     public static final String EXTRA_TRACK_ARTIST = "extra_track_artist";
     public static final String EXTRA_IS_PLAYING = "extra_is_playing";
@@ -98,14 +95,12 @@ public class MediaSyncService extends NotificationListenerService {
     @Override
     public void onListenerConnected() {
         super.onListenerConnected();
-        holder.setListenerConnected(true);
         registerSessionListener();
     }
 
     @Override
     public void onListenerDisconnected() {
         super.onListenerDisconnected();
-        holder.setListenerConnected(false);
         unregisterSessionListener();
         clearSessionState();
         // Ask the system to bind again (API 24+). Does nothing if access was revoked.
@@ -478,7 +473,6 @@ public class MediaSyncService extends NotificationListenerService {
     @Override
     public void onDestroy() {
         super.onDestroy();
-        holder.setListenerConnected(false);
         unregisterSessionListener();
         clearSessionState();
         artExecutor.shutdownNow();

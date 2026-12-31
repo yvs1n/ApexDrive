@@ -224,12 +224,6 @@ public final class TopwayRadio {
         return rc >= 0;
     }
 
-    /** Steps frequency manually by one tuner increment. */
-    public boolean step(boolean up) {
-        if (!isAvailable()) return false;
-        return TwBus.getInstance().write(ID_RADIO_STATE, 2, up ? 1 : 0) >= 0;
-    }
-
     /** Seeks to the next/previous strong station. */
     public boolean seek(boolean up) {
         if (!isAvailable()) return false;

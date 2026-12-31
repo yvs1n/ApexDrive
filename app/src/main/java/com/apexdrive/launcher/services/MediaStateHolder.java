@@ -61,17 +61,11 @@ public final class MediaStateHolder {
     private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
 
     private volatile Snapshot current = new Snapshot(null, null, null, false, null, null);
-    private volatile boolean listenerConnected = false;
 
     private MediaStateHolder() {}
 
     public Snapshot getSnapshot() {
         return current;
-    }
-
-    /** True while the notification listener is bound, i.e. access is granted and working. */
-    public boolean isListenerConnected() {
-        return listenerConnected;
     }
 
     /** Adds a listener and immediately delivers the current state to it (main thread only). */
@@ -87,23 +81,12 @@ public final class MediaStateHolder {
 
     // ---- Mutators, used by MediaSyncService ----
 
-    void setListenerConnected(boolean connected) {
-        listenerConnected = connected;
-    }
-
     void publish(String title, String artist, String album, boolean playing,
                  Bitmap art, String sourcePackage) {
         final Snapshot s = new Snapshot(emptyToNull(title), emptyToNull(artist),
                 emptyToNull(album), playing, art, sourcePackage);
         current = s;
         dispatch(s);
-    }
-
-    /** Updates only the play state. */
-    void publishPlaying(boolean playing) {
-        Snapshot c = current;
-        if (c.playing == playing) return;
-        publish(c.title, c.artist, c.album, playing, c.art, c.sourcePackage);
     }
 
     /** Updates only the art (used when art arrives later, from a URI). */

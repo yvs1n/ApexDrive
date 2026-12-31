@@ -173,14 +173,6 @@ public class CarThermometerWatcher implements SensorEventListener {
         return displayedRawC;
     }
 
-    public String getCurrentCondition() {
-        return displayedCondition;
-    }
-
-    public String getCurrentCity() {
-        return displayedCity;
-    }
-
     public void setManualTemp(float tempC, String condition) {
         rawC[Source.MANUAL.ordinal()] = tempC;
         readAt[Source.MANUAL.ordinal()] = SystemClock.elapsedRealtime();
@@ -214,10 +206,6 @@ public class CarThermometerWatcher implements SensorEventListener {
         offsetC = 0.0f;
         rawC[Source.MANUAL.ordinal()] = Float.NaN;
         publish();
-    }
-
-    public boolean isManualCalibration() {
-        return prefHelper.isManualTempCalibration();
     }
 
     public void start() {

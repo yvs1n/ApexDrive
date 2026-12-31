@@ -260,54 +260,9 @@ public class PreferenceHelper {
         prefs.edit().putString(KEY_MAP_NAME, name).apply();
     }
 
+    // Retained key constant for existing stored user data; recent-apps helpers removed as unused.
+    @SuppressWarnings("unused")
     private static final String KEY_RECENT_APPS = "recent_apps_list";
-
-    public List<String> getRecentApps() {
-        String raw = prefs.getString(KEY_RECENT_APPS, "");
-        List<String> list = new ArrayList<>();
-        if (!raw.isEmpty()) {
-            for (String p : raw.split(",")) {
-                String trimmed = p.trim();
-                if (!trimmed.isEmpty() && !list.contains(trimmed)) {
-                    list.add(trimmed);
-                }
-            }
-        }
-        return list;
-    }
-
-    public void addRecentApp(String pkg) {
-        if (pkg == null || pkg.trim().isEmpty()) return;
-        List<String> list = getRecentApps();
-        list.remove(pkg);
-        list.add(0, pkg);
-        while (list.size() > 15) {
-            list.remove(list.size() - 1);
-        }
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < list.size(); i++) {
-            if (i > 0) sb.append(",");
-            sb.append(list.get(i));
-        }
-        prefs.edit().putString(KEY_RECENT_APPS, sb.toString()).apply();
-    }
-
-    public void removeRecentApp(String pkg) {
-        if (pkg == null || pkg.trim().isEmpty()) return;
-        List<String> list = getRecentApps();
-        if (list.remove(pkg)) {
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < list.size(); i++) {
-                if (i > 0) sb.append(",");
-                sb.append(list.get(i));
-            }
-            prefs.edit().putString(KEY_RECENT_APPS, sb.toString()).apply();
-        }
-    }
-
-    public void clearRecentApps() {
-        prefs.edit().remove(KEY_RECENT_APPS).apply();
-    }
 
     // --- Online weather consent (P-38). Default OFF: no network call is made until set. ---
     private static final String KEY_ONLINE_WEATHER_ALLOWED = "online_weather_allowed";

@@ -44,11 +44,6 @@ public final class NotificationAccess {
         return (match != null && !match.isEmpty()) ? intent : null;
     }
 
-    /** True if {@link #createSettingsIntent} would open a real page. */
-    public static boolean isSettingsPageAvailable(Context context) {
-        return createSettingsIntent(context) != null;
-    }
-
     /**
      * Shell command a user can run from a PC when the settings page is missing.
      * Android 8.1+ only for the "cmd notification" form; the settings form works everywhere
