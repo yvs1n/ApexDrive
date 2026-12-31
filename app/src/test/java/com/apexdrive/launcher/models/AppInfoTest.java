@@ -20,5 +20,7 @@ public class AppInfoTest {
     public void fourArgConstructorKeepsActivityName() {
         AppInfo info = new AppInfo("Radio", "com.example.radio", "com.example.radio.Main", null);
         assertEquals("com.example.radio.Main", info.getActivityName());
+        assertEquals("radio", info.getLowerLabel());
+        assertEquals("com.example.radio/com.example.radio.Main", info.getStableKey());
     }
 }

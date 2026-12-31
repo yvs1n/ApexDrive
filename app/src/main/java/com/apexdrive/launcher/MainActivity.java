@@ -1109,7 +1109,7 @@ public class MainActivity extends AppCompatActivity {
         GridView gvApps = viewApps.findViewById(R.id.gvApps);
         EditText etSearch = viewApps.findViewById(R.id.etSearchApps);
 
-        appsAdapter = new AppsGridAdapter(this, new ArrayList<>());
+        appsAdapter = new AppsGridAdapter(this, new ArrayList<>(), bgExecutor);
         gvApps.setAdapter(appsAdapter);
 
         appsAdapter.setOnAppClickListener(this::onAppItemClicked);
@@ -1139,14 +1139,20 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private BroadcastReceiver packageReceiver;
+    private final Runnable reloadAppsDebounced = this::loadInstalledAppsAsync;
 
-    /** Reloads the app grid when an app is installed, updated or removed. */
+    /** Reloads the app grid (debounced) when an app is installed, updated or removed. */
     private void registerPackageReceiver() {
         if (packageReceiver != null) return;
         packageReceiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
-                loadInstalledAppsAsync();
+                String pkg = intent != null && intent.getData() != null ? intent.getData().getSchemeSpecificPart() : null;
+                if (appsAdapter != null) {
+                    appsAdapter.invalidatePackage(pkg);
+                    clockHandler.removeCallbacks(reloadAppsDebounced);
+                    clockHandler.postDelayed(reloadAppsDebounced, 300L);
+                }
             }
         };
         IntentFilter filter = new IntentFilter();
@@ -1161,14 +1167,15 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void loadInstalledAppsAsync() {
-        new Thread(() -> {
-            List<AppInfo> apps = loadInstalledApps();
+        if (bgExecutor.isShutdown()) return;
+        bgExecutor.execute(() -> {
+            final List<AppInfo> apps = loadInstalledApps();
             runOnUiThread(() -> {
-                if (appsAdapter != null) {
+                if (!isFinishing() && appsAdapter != null) {
                     appsAdapter.updateData(apps);
                 }
             });
-        }).start();
+        });
     }
 
     private static final String[] SETTINGS_GROUPS = {"Phone", "Navigation", "Audio", "Display", "Look", "Advanced", "About"};
@@ -3027,7 +3034,8 @@ public class MainActivity extends AppCompatActivity {
      * on screen, so the first launch only pays for Home and later taps are still instant.
      */
     private void buildRemainingScreensWhenIdle() {
-        final int[] order = {SCREEN_CARPLAY, SCREEN_AUDIO, SCREEN_MAPS, SCREEN_APPS, SCREEN_SETUP};
+        // Apps (heavy icon/package scan) and Settings (151 views) inflate on first visit.
+        final int[] order = {SCREEN_CARPLAY, SCREEN_AUDIO, SCREEN_MAPS};
         final int[] next = {0};
         getWindow().getDecorView().post(() -> Looper.myQueue().addIdleHandler(() -> {
             if (isFinishing()) return false;
@@ -4120,7 +4128,8 @@ public class MainActivity extends AppCompatActivity {
                 continue;
             }
             String label = ri.loadLabel(pm).toString();
-            list.add(new AppInfo(label, ri.activityInfo.packageName, ri.activityInfo.name, ri.loadIcon(pm)));
+            // Icons are loaded lazily and cached at 72dp by AppsGridAdapter.
+            list.add(new AppInfo(label, ri.activityInfo.packageName, ri.activityInfo.name, null));
         }
 
         Collections.sort(list, (a, b) -> a.getLabel().compareToIgnoreCase(b.getLabel()));
