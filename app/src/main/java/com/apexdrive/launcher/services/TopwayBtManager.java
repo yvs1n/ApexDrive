@@ -56,9 +56,9 @@ public final class TopwayBtManager {
         void onBtSnapshotChanged();
     }
 
-    private static final TopwayBtManager INSTANCE = new TopwayBtManager();
+    private static TopwayBtManager instance;
 
-    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private volatile Handler mainHandler;
     private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
     private final Map<String, Device> pairedMap = new LinkedHashMap<>();
     private final Map<String, Device> discoveredMap = new LinkedHashMap<>();
@@ -80,8 +80,11 @@ public final class TopwayBtManager {
 
     private TopwayBtManager() {}
 
-    public static TopwayBtManager getInstance() {
-        return INSTANCE;
+    public static synchronized TopwayBtManager getInstance() {
+        if (instance == null) {
+            instance = new TopwayBtManager();
+        }
+        return instance;
     }
 
     public static boolean isAvailable() {
@@ -427,7 +430,12 @@ public final class TopwayBtManager {
     }
 
     private void notifyListeners() {
-        mainHandler.post(() -> {
+        Handler mh = mainHandler;
+        if (mh == null) {
+            mh = new Handler(Looper.getMainLooper());
+            mainHandler = mh;
+        }
+        mh.post(() -> {
             for (Listener l : listeners) {
                 try {
                     l.onBtSnapshotChanged();
