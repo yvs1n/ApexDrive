@@ -194,6 +194,7 @@ public class MainActivity extends AppCompatActivity {
             checkPermissions();
             initTelemetry();
             initBluetooth();
+            registerPackageReceiver();
             initCarThermometer();
             initMediaReceiver();
             initTopwayRadio();
@@ -1116,7 +1117,6 @@ public class MainActivity extends AppCompatActivity {
         gvApps.setOnItemClickListener((parent, view, position, id) -> onAppItemClicked(appsAdapter.getItem(position)));
 
         loadInstalledAppsAsync();
-        registerPackageReceiver();
 
         etSearch.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -1139,15 +1139,22 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private BroadcastReceiver packageReceiver;
+    private final java.util.concurrent.ConcurrentHashMap<String, String> appLabelCache = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final String MISSING_LABEL = "";
     private final Runnable reloadAppsDebounced = this::loadInstalledAppsAsync;
 
-    /** Reloads the app grid (debounced) when an app is installed, updated or removed. */
+    /** Invalidates label/icon caches and reloads the app grid (debounced) when packages change. */
     private void registerPackageReceiver() {
         if (packageReceiver != null) return;
         packageReceiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
                 String pkg = intent != null && intent.getData() != null ? intent.getData().getSchemeSpecificPart() : null;
+                if (pkg != null && !pkg.isEmpty()) {
+                    appLabelCache.remove(pkg);
+                } else {
+                    appLabelCache.clear();
+                }
                 if (appsAdapter != null) {
                     appsAdapter.invalidatePackage(pkg);
                     clockHandler.removeCallbacks(reloadAppsDebounced);
@@ -3407,23 +3414,15 @@ public class MainActivity extends AppCompatActivity {
 
     private String getDeviceNameFromAddress(String address) {
         if (address == null || address.isEmpty()) return null;
-        BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
-        if (adapter != null && adapter.isEnabled()) {
-            try {
-                for (BluetoothDevice dev : adapter.getBondedDevices()) {
-                    if (address.equalsIgnoreCase(dev.getAddress())) {
-                        String name = dev.getName();
-                        if (name != null && !name.isEmpty()) {
-                            // Phones chosen before names were saved get theirs now.
-                            if (address.equalsIgnoreCase(prefHelper.getSelectedDriverDevice())
-                                    && !name.equals(prefHelper.getSelectedDriverName())) {
-                                prefHelper.setSelectedDriverDevice(address, name);
-                            }
-                            return name;
-                        }
-                    }
+        if (btWatcher != null) {
+            String cached = btWatcher.getCachedBondedName(address);
+            if (cached != null && !cached.isEmpty()) {
+                if (address.equalsIgnoreCase(prefHelper.getSelectedDriverDevice())
+                        && !cached.equals(prefHelper.getSelectedDriverName())) {
+                    prefHelper.setSelectedDriverDevice(address, cached);
                 }
-            } catch (Exception ignored) {}
+                return cached;
+            }
         }
         // Fall back to the name saved when the driver phone was chosen.
         if (address.equalsIgnoreCase(prefHelper.getSelectedDriverDevice())) {
@@ -4050,23 +4049,32 @@ public class MainActivity extends AppCompatActivity {
         clockHandler.postDelayed(carPlayOpenCheck, 2500);
     }
 
-    /** The CarPlay app's name as installed, or the saved name when it is not installed. */
+    /** The CarPlay app's name as installed (cached), or the saved name when it is not installed. */
     private String carPlayAppName() {
         String pkg = prefHelper.getCarPlayPackage();
-        try {
-            PackageManager pm = getPackageManager();
-            return pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
-        } catch (Exception e) {
-            return prefHelper.getCarPlayName();
-        }
+        String cached = lookupInstalledLabel(pkg);
+        return cached != null ? cached : prefHelper.getCarPlayName();
     }
 
     private String appLabel(String pkg) {
+        String cached = lookupInstalledLabel(pkg);
+        return cached != null ? cached : pkg;
+    }
+
+    private String lookupInstalledLabel(String pkg) {
+        if (pkg == null || pkg.isEmpty()) return null;
+        String cached = appLabelCache.get(pkg);
+        if (cached != null) {
+            return MISSING_LABEL.equals(cached) ? null : cached;
+        }
         try {
             PackageManager pm = getPackageManager();
-            return pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
+            String label = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
+            appLabelCache.put(pkg, label);
+            return label;
         } catch (Exception e) {
-            return pkg;
+            appLabelCache.put(pkg, MISSING_LABEL);
+            return null;
         }
     }
 

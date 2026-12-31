@@ -104,13 +104,22 @@ public final class AboutInfo {
 
     public static List<Section> collect(Context context, Live live) {
         PackageManager pm = context.getPackageManager();
+        List<PackageInfo> installed = safeInstalledPackages(pm);
         List<Section> out = new ArrayList<>();
         out.add(app(context, pm));
-        out.add(car(context, pm, live));
+        out.add(car(context, pm, installed, live));
         out.add(headUnit(context));
         out.add(modules(context, pm, live));
-        out.add(apps(context, pm, live));
+        out.add(apps(context, pm, installed, live));
         return out;
+    }
+
+    private static List<PackageInfo> safeInstalledPackages(PackageManager pm) {
+        try {
+            return pm.getInstalledPackages(0);
+        } catch (Exception ignored) {
+            return Collections.emptyList();
+        }
     }
 
     // --- Sections ---------------------------------------------------------------------------
@@ -137,7 +146,7 @@ public final class AboutInfo {
 
     // The head unit runs Android 8.1, where BLUETOOTH is enough; on 12+ getName throws and is caught.
     @android.annotation.SuppressLint("MissingPermission")
-    private static Section car(Context context, PackageManager pm, Live live) {
+    private static Section car(Context context, PackageManager pm, List<PackageInfo> installed, Live live) {
         Section s = new Section("Car");
         String btName = "";
         try {
@@ -148,7 +157,7 @@ public final class AboutInfo {
                 ? "Not reported" : btName.trim() + " (the head unit's Bluetooth name)");
         s.add(R.drawable.ic_sym_phone_iphone, "Phone", or(live.phone, "No phone"));
         s.add(R.drawable.ic_sym_thermostat, "Outside temperature", or(live.temperature, "No reading yet"));
-        s.add(R.drawable.ic_sym_developer_board, "CAN bus", canBus(pm));
+        s.add(R.drawable.ic_sym_developer_board, "CAN bus", canBus(installed));
         s.rows.add(new Row(R.drawable.ic_sym_location_on, "Location", or(live.location, "Waiting for GPS"),
                 R.id.tvSetLocation));
         return s;
@@ -200,14 +209,14 @@ public final class AboutInfo {
         return s;
     }
 
-    private static Section apps(Context context, PackageManager pm, Live live) {
+    private static Section apps(Context context, PackageManager pm, List<PackageInfo> installed, Live live) {
         Section s = new Section("Car apps");
         s.add(R.drawable.ic_sym_cast, "CarPlay app", appVersion(pm, live.carPlayPackage));
         s.add(R.drawable.ic_sym_map, "Maps app", appVersion(pm, live.mapPackage));
         s.add(R.drawable.ic_sym_radio, "Radio app", appVersion(pm, live.radioPackage));
         List<String[]> found = new ArrayList<>();
         try {
-            for (PackageInfo p : pm.getInstalledPackages(0)) {
+            for (PackageInfo p : installed) {
                 if (p.packageName.equals(context.getPackageName())) continue;
                 if (p.packageName.equals(live.carPlayPackage) || p.packageName.equals(live.mapPackage)
                         || p.packageName.equals(live.radioPackage)) continue;
@@ -232,18 +241,16 @@ public final class AboutInfo {
 
     // --- Readers ----------------------------------------------------------------------------
 
-    private static String canBus(PackageManager pm) {
+    private static String canBus(List<PackageInfo> installed) {
         for (String name : CAN_CLASSES) {
             try {
                 Class.forName(name);
                 return "Vendor interface found (" + name.substring(name.lastIndexOf('.') + 1) + ")";
             } catch (Throwable ignored) {}
         }
-        try {
-            for (PackageInfo p : pm.getInstalledPackages(0)) {
-                if (p.packageName.toLowerCase(Locale.US).contains("canbus")) return "CAN-bus app " + p.packageName;
-            }
-        } catch (Exception ignored) {}
+        for (PackageInfo p : installed) {
+            if (p.packageName.toLowerCase(Locale.US).contains("canbus")) return "CAN-bus app " + p.packageName;
+        }
         return "Not detected: no vendor CAN-bus interface on this unit";
     }
 

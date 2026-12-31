@@ -103,6 +103,7 @@ public class BluetoothWatcher {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final BluetoothEvidence evidence = new BluetoothEvidence();
     private final Map<String, BluetoothDevice> knownDevices = new ConcurrentHashMap<>();
+    private final Map<String, String> bondedNameCache = new ConcurrentHashMap<>();
     private final ArrayDeque<String> log = new ArrayDeque<>();
 
     private volatile BluetoothStateListener listener;
@@ -243,6 +244,7 @@ public class BluetoothWatcher {
                     releaseProxies();
                     evidence.clear();
                     knownDevices.clear();
+                    bondedNameCache.clear();
                     connectedDevice = null;
                     hasPublished = false;
                     if (t != null) t.quitSafely();
@@ -499,6 +501,7 @@ public class BluetoothWatcher {
 
         if (bluetoothAdapter == null || !bluetoothAdapter.isEnabled()) {
             evidence.clear();
+            bondedNameCache.clear();
             if (anyTwConnected) {
                 publish(reason, force, true, null, effectiveTwName, "Connected (Car MCU)", 0);
                 return;
@@ -525,11 +528,17 @@ public class BluetoothWatcher {
             addLog("profile query failed: " + e.getClass().getSimpleName());
         }
 
-        // Hidden isConnected() on bonded devices: per-device, but a non-SDK call.
+        // Cache bonded names off the UI thread so MainActivity never calls getBondedDevices() IPC on UI thread.
+        bondedNameCache.clear();
         List<String> viaIsConnected = new ArrayList<>();
         if (bonded != null) {
             for (BluetoothDevice dev : bonded) {
                 if (dev == null) continue;
+                String addr = dev.getAddress();
+                String nm = dev.getName();
+                if (addr != null && nm != null && !nm.isEmpty()) {
+                    bondedNameCache.put(addr.toUpperCase(Locale.US), nm);
+                }
                 Boolean c = BtHiddenApi.deviceIsConnected(dev);
                 if (Boolean.TRUE.equals(c)) {
                     remember(dev);
@@ -628,6 +637,12 @@ public class BluetoothWatcher {
 
     public BluetoothDevice getConnectedDevice() {
         return connectedDevice;
+    }
+
+    /** Cached bonded device name populated on the Bluetooth worker thread (zero UI-thread IPC). */
+    public String getCachedBondedName(String address) {
+        if (address == null || address.isEmpty()) return null;
+        return bondedNameCache.get(address.toUpperCase(Locale.US));
     }
 
     public String getTopwayConnectedAddress() {
