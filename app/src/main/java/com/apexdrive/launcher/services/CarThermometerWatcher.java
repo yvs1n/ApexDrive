@@ -33,6 +33,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 
@@ -112,6 +114,13 @@ public class CarThermometerWatcher implements SensorEventListener {
     private volatile boolean vehicleScanInFlight = false;
 
     private String weatherCity = "";
+    private static final int MAX_HTTP_BYTES = 64 * 1024;
+    private ExecutorService weatherExecutor;
+    private String weatherEtagCell = "";
+    private String weatherEtag = "";
+    private String weatherLastModified = "";
+    private float lastWeatherTempC = Float.NaN;
+    private String lastWeatherCondition = "Outside";
     // Weather scheduling. Times are SystemClock.elapsedRealtime(); 0 means "never".
     private static final long WEATHER_REFRESH_MS = 10 * 60 * 1000L;
     private static final long WEATHER_RETRY_BASE_MS = 30 * 1000L;
@@ -359,44 +368,125 @@ public class CarThermometerWatcher implements SensorEventListener {
         lastFetchLon = longitude;
 
         final String knownCity = weatherCity;
+        final String cellKey = String.format(Locale.US, "%.2f,%.2f", latitude, longitude);
+        final boolean sameCell = cellKey.equals(weatherEtagCell);
+        final String reqEtag = sameCell ? weatherEtag : "";
+        final String reqLastMod = sameCell ? weatherLastModified : "";
         final boolean needCity = weatherCity.isEmpty()
                 || Math.abs(latitude - lastWeatherLat) > 0.03 || Math.abs(longitude - lastWeatherLon) > 0.03;
-        new Thread(() -> {
-            try {
-                String urlStr = String.format(Locale.US,
-                        "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&current_weather=true",
-                        latitude, longitude);
-                URL url = new URL(urlStr);
-                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-                conn.setRequestMethod("GET");
-                conn.setConnectTimeout(4000);
-                conn.setReadTimeout(4000);
-                conn.connect();
 
-                if (conn.getResponseCode() == 200) {
-                    BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()));
-                    StringBuilder sb = new StringBuilder();
-                    String line;
-                    while ((line = reader.readLine()) != null) sb.append(line);
-                    reader.close();
-
-                    JSONObject json = new JSONObject(sb.toString());
-                    if (json.has("current_weather")) {
-                        JSONObject cw = json.getJSONObject("current_weather");
-                        final float temp = (float) cw.getDouble("temperature");
-                        final String condition = mapWeatherCode(cw.optInt("weathercode", 0));
-                        final String city = needCity ? resolveCityName(latitude, longitude) : knownCity;
-                        pollHandler.post(() -> onWeatherResult(temp, condition, city, latitude, longitude));
+        if (weatherExecutor == null || weatherExecutor.isShutdown()) {
+            weatherExecutor = Executors.newFixedThreadPool(2, r -> {
+                Thread t = new Thread(r, "ApexWeather");
+                t.setPriority(Thread.MIN_PRIORITY);
+                return t;
+            });
+        }
+        final ExecutorService exec = weatherExecutor;
+        try {
+            // Forecast and reverse-geocode depend only on (lat, lon) so they run concurrently.
+            final Future<String> cityFuture = needCity
+                    ? exec.submit(() -> resolveCityName(latitude, longitude))
+                    : null;
+            exec.execute(() -> {
+                try {
+                    String urlStr = String.format(Locale.US,
+                            "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&current_weather=true",
+                            latitude, longitude);
+                    HttpResult resp = httpGet(urlStr, 4000, reqEtag, reqLastMod);
+                    if (resp.code == HttpURLConnection.HTTP_NOT_MODIFIED && !Float.isNaN(lastWeatherTempC)) {
+                        String city = cityFuture != null ? awaitCity(cityFuture, knownCity) : knownCity;
+                        pollHandler.post(() -> onWeatherResult(lastWeatherTempC, lastWeatherCondition, city,
+                                latitude, longitude, cellKey, resp.etag, resp.lastModified));
                         return;
                     }
+                    if (resp.code == 200 && resp.body != null) {
+                        JSONObject json = new JSONObject(resp.body);
+                        if (json.has("current_weather")) {
+                            JSONObject cw = json.getJSONObject("current_weather");
+                            final float temp = (float) cw.getDouble("temperature");
+                            final String condition = mapWeatherCode(cw.optInt("weathercode", 0));
+                            final String city = cityFuture != null ? awaitCity(cityFuture, "") : knownCity;
+                            pollHandler.post(() -> onWeatherResult(temp, condition, city,
+                                    latitude, longitude, cellKey, resp.etag, resp.lastModified));
+                            return;
+                        }
+                    }
+                } catch (Exception ignored) {}
+                if (cityFuture != null) cityFuture.cancel(true);
+                pollHandler.post(this::onWeatherFailed); // reached on any failure
+            });
+        } catch (Exception ignored) {
+            weatherFetching = false;
+        }
+    }
+
+    private static String awaitCity(Future<String> cityFuture, String fallback) {
+        try {
+            String city = cityFuture.get(3500L, TimeUnit.MILLISECONDS);
+            return city != null ? city : fallback;
+        } catch (Exception ignored) {
+            cityFuture.cancel(true);
+            return fallback;
+        }
+    }
+
+    private static final class HttpResult {
+        final int code;
+        final String body;
+        final String etag;
+        final String lastModified;
+
+        HttpResult(int code, String body, String etag, String lastModified) {
+            this.code = code;
+            this.body = body;
+            this.etag = etag != null ? etag : "";
+            this.lastModified = lastModified != null ? lastModified : "";
+        }
+    }
+
+    private static HttpResult httpGet(String urlStr, int timeoutMs, String ifNoneMatch, String ifModifiedSince) {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(urlStr);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(timeoutMs);
+            conn.setReadTimeout(timeoutMs);
+            if (ifNoneMatch != null && !ifNoneMatch.isEmpty()) {
+                conn.setRequestProperty("If-None-Match", ifNoneMatch);
+            }
+            if (ifModifiedSince != null && !ifModifiedSince.isEmpty()) {
+                conn.setRequestProperty("If-Modified-Since", ifModifiedSince);
+            }
+            int code = conn.getResponseCode();
+            String etag = conn.getHeaderField("ETag");
+            String lastMod = conn.getHeaderField("Last-Modified");
+            if (code == 200) {
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"))) {
+                    StringBuilder sb = new StringBuilder();
+                    char[] buf = new char[2048];
+                    int total = 0;
+                    int n;
+                    while ((n = reader.read(buf)) != -1) {
+                        total += n;
+                        if (total > MAX_HTTP_BYTES) return new HttpResult(-1, null, "", "");
+                        sb.append(buf, 0, n);
+                    }
+                    return new HttpResult(code, sb.toString(), etag, lastMod);
                 }
-            } catch (Exception ignored) {}
-            pollHandler.post(this::onWeatherFailed); // reached on any failure
-        }).start();
+            }
+            return new HttpResult(code, null, etag, lastMod);
+        } catch (Exception ignored) {
+            return new HttpResult(-1, null, "", "");
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
     }
 
     /** Runs on the main thread: all weather fields change together. */
-    private void onWeatherResult(float tempC, String condition, String city, double lat, double lon) {
+    private void onWeatherResult(float tempC, String condition, String city, double lat, double lon,
+                                 String cellKey, String etag, String lastModified) {
         weatherFetching = false;
         if (stopped) return;
         if (!UnitMath.isPlausibleOutsideCelsius(tempC)) {
@@ -407,6 +497,14 @@ public class CarThermometerWatcher implements SensorEventListener {
         lastWeatherSuccessAt = SystemClock.elapsedRealtime();
         lastWeatherLat = lat;
         lastWeatherLon = lon;
+        boolean newCell = !cellKey.equals(weatherEtagCell);
+        weatherEtagCell = cellKey;
+        if (etag != null && !etag.isEmpty()) weatherEtag = etag;
+        else if (newCell) weatherEtag = "";
+        if (lastModified != null && !lastModified.isEmpty()) weatherLastModified = lastModified;
+        else if (newCell) weatherLastModified = "";
+        lastWeatherTempC = tempC;
+        lastWeatherCondition = condition;
         weatherCity = city; // "" when unknown, so a city from an earlier place is not kept
         label[Source.WEATHER.ordinal()] = condition;
         setReading(Source.WEATHER, tempC);
@@ -425,17 +523,9 @@ public class CarThermometerWatcher implements SensorEventListener {
             String geoUrl = String.format(Locale.US,
                     "https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=%.2f&longitude=%.2f&localityLanguage=en",
                     latitude, longitude);
-            URL url = new URL(geoUrl);
-            HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-            conn.setConnectTimeout(3000);
-            conn.setReadTimeout(3000);
-            if (conn.getResponseCode() == 200) {
-                BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()));
-                StringBuilder sb = new StringBuilder();
-                String line;
-                while ((line = reader.readLine()) != null) sb.append(line);
-                reader.close();
-                JSONObject obj = new JSONObject(sb.toString());
+            HttpResult resp = httpGet(geoUrl, 3000, "", "");
+            if (resp.code == 200 && resp.body != null) {
+                JSONObject obj = new JSONObject(resp.body);
                 String city = obj.optString("city", "");
                 if (city.isEmpty()) city = obj.optString("locality", "");
                 if (city.isEmpty()) city = obj.optString("principalSubdivision", "");
@@ -839,6 +929,10 @@ public class CarThermometerWatcher implements SensorEventListener {
         if (vehicleScanExecutor != null) {
             vehicleScanExecutor.shutdownNow();
             vehicleScanExecutor = null;
+        }
+        if (weatherExecutor != null) {
+            weatherExecutor.shutdownNow();
+            weatherExecutor = null;
         }
         if (sensorManager != null && tempSensor != null) {
             sensorManager.unregisterListener(this);

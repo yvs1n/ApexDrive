@@ -151,7 +151,13 @@ public class GpsTelemetryManager implements LocationListener {
     public void setUiVisible(boolean visible) {
         if (uiVisible == visible) return;
         uiVisible = visible;
-        if (visible) publishAll();
+        if (visible) {
+            if (started) registerSatelliteStatus();
+            publishAll();
+        } else {
+            // Pause 1 Hz GnssStatus UI callbacks behind CarPlay/Maps; Trip A GPS fixes keep running.
+            unregisterSatelliteStatus();
+        }
     }
 
     private boolean hasPermission() {
@@ -171,7 +177,7 @@ public class GpsTelemetryManager implements LocationListener {
             locationManager.requestLocationUpdates(
                     LocationManager.GPS_PROVIDER, GPS_INTERVAL_MS, 0.0f, this, Looper.getMainLooper());
             started = true;
-            registerSatelliteStatus();
+            if (uiVisible) registerSatelliteStatus();
             publishTrip(); // show the restored trip before the first fix
             setState(locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)
                     ? GpsState.SEARCHING : GpsState.PROVIDER_OFF);
@@ -200,6 +206,7 @@ public class GpsTelemetryManager implements LocationListener {
     @SuppressLint("MissingPermission")
     @SuppressWarnings("deprecation")
     private void registerSatelliteStatus() {
+        if (locationManager == null || gnssCallback != null || legacyStatusListener != null) return;
         try {
             if (Build.VERSION.SDK_INT >= 24) {
                 GnssStatus.Callback cb = new GnssStatus.Callback() {

@@ -130,7 +130,7 @@ public class MainActivity extends AppCompatActivity {
 
     private AlertDialog deviceSelectorDialog;
     private boolean isBtConnecting = false;
-    private boolean isCarPlayConnected = false;
+    private volatile boolean isCarPlayConnected = false;
     private AppsGridAdapter appsAdapter;
 
     private FrameLayout viewContainer;
@@ -3417,8 +3417,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /** True while the CarPlay app has a phone linked (see {@link CarPlayLink}). */
-    private boolean carPlayLinked;
-    private boolean autoLaunchedForCurrentLink = false;
+    private volatile boolean carPlayLinked;
+    private volatile boolean autoLaunchedForCurrentLink = false;
     private static final long CARPLAY_LINK_POLL_MS = 3000;
     private final Runnable carPlayLinkPoll = new Runnable() {
         @Override
@@ -3426,25 +3426,27 @@ public class MainActivity extends AppCompatActivity {
             if (!activityResumed || inSafeMode || bgExecutor.isShutdown()) return;
             bgExecutor.execute(() -> {
                 final boolean linked = CarPlayLink.isActive();
-                runOnUiThread(() -> {
-                    if (isFinishing() || inSafeMode) return;
-                    if (!linked && !isCarPlayConnected) {
-                        autoLaunchedForCurrentLink = false;
-                    }
-                    if (linked != carPlayLinked) {
-                        carPlayLinked = linked;
-                        if (linked && isAutoOpenCarPlay() && activityResumed && !autoLaunchedForCurrentLink) {
-                            autoLaunchedForCurrentLink = true;
-                            launchCarPlay();
+                if (!linked && !isCarPlayConnected) {
+                    autoLaunchedForCurrentLink = false;
+                }
+                if (linked != carPlayLinked) {
+                    runOnUiThread(() -> {
+                        if (isFinishing() || inSafeMode) return;
+                        if (linked != carPlayLinked) {
+                            carPlayLinked = linked;
+                            if (linked && isAutoOpenCarPlay() && activityResumed && !autoLaunchedForCurrentLink) {
+                                autoLaunchedForCurrentLink = true;
+                                launchCarPlay();
+                            }
+                            // Android's Bluetooth evidence wins when it has a phone; otherwise show the link.
+                            if (!isCarPlayConnected) updateDisconnectedPhoneUi();
                         }
-                        // Android's Bluetooth evidence wins when it has a phone; otherwise show the link.
-                        if (!isCarPlayConnected) updateDisconnectedPhoneUi();
-                    }
-                    if (activityResumed) {
-                        clockHandler.removeCallbacks(carPlayLinkPoll);
-                        clockHandler.postDelayed(carPlayLinkPoll, CARPLAY_LINK_POLL_MS);
-                    }
-                });
+                    });
+                }
+                if (activityResumed && !inSafeMode) {
+                    clockHandler.removeCallbacks(carPlayLinkPoll);
+                    clockHandler.postDelayed(carPlayLinkPoll, CARPLAY_LINK_POLL_MS);
+                }
             });
         }
     };
