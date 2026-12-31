@@ -828,12 +828,10 @@ public class CarThermometerWatcher implements SensorEventListener {
      * rather than guessed to be Fahrenheit. [verify in car] unit used by the head unit.
      */
     private void parseAndSetTemp(String strVal) {
-        try {
-            String cleaned = strVal.replaceAll("[^0-9.-]", "");
-            if (!cleaned.isEmpty()) {
-                acceptVehicleValue(Float.parseFloat(cleaned));
-            }
-        } catch (Exception ignored) {}
+        float parsed = parseTempString(strVal);
+        if (!Float.isNaN(parsed)) {
+            acceptVehicleValue(parsed);
+        }
     }
 
     private void acceptVehicleValue(float valueC) {
