@@ -1172,25 +1172,35 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private static final String[] SETTINGS_GROUPS = {"Phone", "Navigation", "Audio", "Display", "Look", "Advanced", "About"};
+    private static final int[] SETTINGS_GROUP_IDS = {
+            R.id.setGrpPhone, R.id.setGrpNavigation, R.id.setGrpAudio,
+            R.id.setGrpDisplay, R.id.setGrpLook, R.id.setGrpAdvanced, R.id.setGrpAbout
+    };
+    private static final int[] SETTINGS_PAGE_IDS = {
+            R.id.setPagePhone, R.id.setPageNavigation, R.id.setPageAudio,
+            R.id.setPageDisplay, R.id.setPageLook, R.id.setPageAdvanced, R.id.setPageAbout
+    };
+    private final android.util.SparseArray<View> settingsViewCache = new android.util.SparseArray<>();
 
     private void setupSetupWidgets() {
-        for (String key : SETTINGS_GROUPS) {
-            View item = settingsView("setGrp" + key);
+        for (int i = 0; i < SETTINGS_GROUPS.length; i++) {
+            final String key = SETTINGS_GROUPS[i];
+            View item = settingsView(SETTINGS_GROUP_IDS[i]);
             if (item != null) item.setOnClickListener(v -> showSettingsGroup(key));
         }
         showSettingsGroup(getSharedPreferences("ad_display", MODE_PRIVATE).getString("settings_group", "Phone"));
 
         // Phone and CarPlay
-        btnSelectDriverPhone = settingsView("tvSetDriverPhone");
+        btnSelectDriverPhone = settingsView(R.id.tvSetDriverPhone);
         String driver = getDeviceNameFromAddress(prefHelper.getSelectedDriverDevice());
         if (driver != null) btnSelectDriverPhone.setText(driver);
-        onSettingsRow("rowSetDriverPhone", () -> showDeviceSelectorDialog(false));
-        btnSelectCarPlayApp = settingsView("tvSetCarPlayApp");
+        onSettingsRow(R.id.rowSetDriverPhone, () -> showDeviceSelectorDialog(false));
+        btnSelectCarPlayApp = settingsView(R.id.tvSetCarPlayApp);
         btnSelectCarPlayApp.setText(carPlayAppName());
-        onSettingsRow("rowSetCarPlayApp", this::showCarPlayPicker);
-        androidx.appcompat.widget.SwitchCompat swAuto = settingsView("switchSetAutoOpen");
+        onSettingsRow(R.id.rowSetCarPlayApp, this::showCarPlayPicker);
+        androidx.appcompat.widget.SwitchCompat swAuto = settingsView(R.id.switchSetAutoOpen);
         swAuto.setChecked(isAutoOpenCarPlay());
-        onSettingsRow("rowSetAutoOpen", () -> {
+        onSettingsRow(R.id.rowSetAutoOpen, () -> {
             boolean next = !isAutoOpenCarPlay();
             getSharedPreferences("ad_display", MODE_PRIVATE).edit().putBoolean("auto_carplay", next).apply();
             swAuto.setChecked(next);
@@ -1201,17 +1211,17 @@ public class MainActivity extends AppCompatActivity {
         });
 
         // Navigation
-        btnSelectMapApp = settingsView("tvSetMapApp");
+        btnSelectMapApp = settingsView(R.id.tvSetMapApp);
         btnSelectMapApp.setText(prefHelper.getMapName());
-        onSettingsRow("rowSetMapApp", this::showMapPicker);
-        onSettingsRow("rowSetGps", () -> {
+        onSettingsRow(R.id.rowSetMapApp, this::showMapPicker);
+        onSettingsRow(R.id.rowSetGps, () -> {
             if (gpsManager != null) gpsManager.start();
             notifier.show(Notifier.Kind.INFO, "GPS restarted");
         });
-        androidx.appcompat.widget.SwitchCompat swWeather = settingsView("switchSetOnlineWeather");
+        androidx.appcompat.widget.SwitchCompat swWeather = settingsView(R.id.switchSetOnlineWeather);
         if (swWeather != null) {
             swWeather.setChecked(prefHelper.isOnlineWeatherAllowed() && prefHelper.isAutoWeatherEnabled());
-            onSettingsRow("rowSetOnlineWeather", () -> {
+            onSettingsRow(R.id.rowSetOnlineWeather, () -> {
                 boolean next = !(prefHelper.isOnlineWeatherAllowed() && prefHelper.isAutoWeatherEnabled());
                 prefHelper.setOnlineWeatherAllowed(next);
                 prefHelper.setAutoWeatherEnabled(next);
@@ -1226,77 +1236,81 @@ public class MainActivity extends AppCompatActivity {
         }
 
         // Audio
-        btnSelectRadioApp = settingsView("tvSetRadioApp");
+        btnSelectRadioApp = settingsView(R.id.tvSetRadioApp);
         btnSelectRadioApp.setText(prefHelper.getRadioName());
-        onSettingsRow("rowSetRadioApp", this::showRadioPicker);
-        onSettingsRow("rowSetEqualiser", this::openAudioEqualizer);
+        onSettingsRow(R.id.rowSetRadioApp, this::showRadioPicker);
+        onSettingsRow(R.id.rowSetEqualiser, this::openAudioEqualizer);
         refreshMediaAccessRow();
-        onSettingsRow("rowSetMediaAccess", this::openMediaAccessSettings);
+        onSettingsRow(R.id.rowSetMediaAccess, this::openMediaAccessSettings);
 
         // Display
-        androidx.appcompat.widget.SwitchCompat swNight = settingsView("switchSetNight");
+        androidx.appcompat.widget.SwitchCompat swNight = settingsView(R.id.switchSetNight);
         // toggleTheme() recreates the activity; restoring saved state would put the old value back.
         swNight.setSaveEnabled(false);
         swNight.setChecked(isNightTheme());
-        onSettingsRow("rowSetNight", this::toggleTheme);
-        androidx.appcompat.widget.SwitchCompat swAutoNight = settingsView("switchSetAutoNight");
+        onSettingsRow(R.id.rowSetNight, this::toggleTheme);
+        androidx.appcompat.widget.SwitchCompat swAutoNight = settingsView(R.id.switchSetAutoNight);
         swAutoNight.setSaveEnabled(false);
         boolean auto = THEME_AUTO.equals(themeMode());
         swAutoNight.setChecked(auto);
-        TextView tvAuto = settingsView("tvSetAutoNight");
+        TextView tvAuto = settingsView(R.id.tvSetAutoNight);
         tvAuto.setText(auto ? autoThemeDetail() : "Night at sunset, Day at sunrise");
-        onSettingsRow("rowSetAutoNight", this::toggleAutoTheme);
-        View kmh = settingsView("segUnitKmh");
-        View mph = settingsView("segUnitMph");
+        onSettingsRow(R.id.rowSetAutoNight, this::toggleAutoTheme);
+        View kmh = settingsView(R.id.segUnitKmh);
+        View mph = settingsView(R.id.segUnitMph);
         kmh.setOnClickListener(v -> { if (prefHelper.getSpeedUnit().equals(PreferenceHelper.UNIT_MPH)) toggleSpeedUnit(); });
         mph.setOnClickListener(v -> { if (!prefHelper.getSpeedUnit().equals(PreferenceHelper.UNIT_MPH)) toggleSpeedUnit(); });
-        onSettingsRow("rowSetUnits", this::toggleSpeedUnit);
+        onSettingsRow(R.id.rowSetUnits, this::toggleSpeedUnit);
         updateUnitSegment();
-        View tempC = settingsView("segTempC");
-        View tempF = settingsView("segTempF");
+        View tempC = settingsView(R.id.segTempC);
+        View tempF = settingsView(R.id.segTempF);
         if (tempC != null) tempC.setOnClickListener(v -> { if (isTempFahrenheit()) toggleTempUnit(); });
         if (tempF != null) tempF.setOnClickListener(v -> { if (!isTempFahrenheit()) toggleTempUnit(); });
-        onSettingsRow("rowSetTempUnits", this::toggleTempUnit);
+        onSettingsRow(R.id.rowSetTempUnits, this::toggleTempUnit);
         updateTempUnitSegment();
-        androidx.appcompat.widget.SwitchCompat swClock = settingsView("switchSetClock");
+        androidx.appcompat.widget.SwitchCompat swClock = settingsView(R.id.switchSetClock);
         swClock.setChecked(is24HourClock());
         updateClockDetail();
-        onSettingsRow("rowSetClock", () -> {
+        onSettingsRow(R.id.rowSetClock, () -> {
             getSharedPreferences("ad_display", MODE_PRIVATE).edit().putBoolean("clock_24", !is24HourClock()).apply();
             swClock.setChecked(is24HourClock());
             updateClockDetail();
             rescheduleClockTick();
         });
         refreshAcOverlayRow();
-        onSettingsRow("rowSetAcOverlay", this::handleAcOverlayRowClick);
+        onSettingsRow(R.id.rowSetAcOverlay, this::handleAcOverlayRowClick);
 
         // Advanced
-        onSettingsRow("rowSetFactory", this::openFactorySettings);
-        onSettingsRow("rowSetAndroid", () -> {
+        onSettingsRow(R.id.rowSetFactory, this::openFactorySettings);
+        onSettingsRow(R.id.rowSetAndroid, () -> {
             try {
                 startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             } catch (Exception e) {
                 notifier.show(Notifier.Kind.ALERT, "Can't open Android settings");
             }
         });
-        onSettingsRow("rowSetBluetooth", this::openBluetoothManager);
-        onSettingsRow("rowSetRestart", () -> {
+        onSettingsRow(R.id.rowSetBluetooth, this::openBluetoothManager);
+        onSettingsRow(R.id.rowSetRestart, () -> {
             saveActiveTabForRecreate();
             recreate();
         });
-        onSettingsRow("rowSetReport", this::showHeadUnitReport);
-        onSettingsRow("rowSetButtonTest", this::showButtonTestDialog);
+        onSettingsRow(R.id.rowSetReport, this::showHeadUnitReport);
+        onSettingsRow(R.id.rowSetButtonTest, this::showButtonTestDialog);
         // About is filled by refreshAbout() each time it is opened.
     }
 
     @SuppressWarnings("unchecked")
-    private <T extends View> T settingsView(String idName) {
-        if (viewSetup == null) return null;
-        return (T) viewSetup.findViewById(getResources().getIdentifier(idName, "id", getPackageName()));
+    private <T extends View> T settingsView(int id) {
+        if (viewSetup == null || id == 0) return null;
+        View cached = settingsViewCache.get(id);
+        if (cached != null) return (T) cached;
+        View found = viewSetup.findViewById(id);
+        if (found != null) settingsViewCache.put(id, found);
+        return (T) found;
     }
 
-    private void onSettingsRow(String idName, Runnable action) {
-        View row = settingsView(idName);
+    private void onSettingsRow(int id, Runnable action) {
+        View row = settingsView(id);
         if (row == null) return;
         row.setOnClickListener(v -> action.run());
     }
@@ -1304,9 +1318,10 @@ public class MainActivity extends AppCompatActivity {
     private void showSettingsGroup(String key) {
         settingsGroup = key;
         getSharedPreferences("ad_display", MODE_PRIVATE).edit().putString("settings_group", key).apply();
-        for (String k : SETTINGS_GROUPS) {
-            View item = settingsView("setGrp" + k);
-            View page = settingsView("setPage" + k);
+        for (int i = 0; i < SETTINGS_GROUPS.length; i++) {
+            String k = SETTINGS_GROUPS[i];
+            View item = settingsView(SETTINGS_GROUP_IDS[i]);
+            View page = settingsView(SETTINGS_PAGE_IDS[i]);
             boolean on = k.equals(key);
             if (on && page == null && "Look".equals(k)) page = inflateLookPage();
             if (item != null) {
@@ -1324,7 +1339,7 @@ public class MainActivity extends AppCompatActivity {
 
     /** Reads the About facts on a background thread and lists them under their headings. */
     private void refreshAbout() {
-        if (aboutLoading || settingsView("aboutList") == null) return;
+        if (aboutLoading || settingsView(R.id.aboutList) == null) return;
         aboutLoading = true;
         final AboutInfo.Live live = new AboutInfo.Live();
         live.phone = tvHeaderBluetooth != null ? String.valueOf(tvHeaderBluetooth.getText()) : "";
@@ -1347,7 +1362,7 @@ public class MainActivity extends AppCompatActivity {
             final List<AboutInfo.Section> sections = AboutInfo.collect(app, live);
             runOnUiThread(() -> {
                 aboutLoading = false;
-                LinearLayout list = settingsView("aboutList");
+                LinearLayout list = settingsView(R.id.aboutList);
                 if (isFinishing() || list == null) return;
                 list.removeAllViews();
                 LayoutInflater inflater = getLayoutInflater();
@@ -1373,9 +1388,9 @@ public class MainActivity extends AppCompatActivity {
     private void updateUnitSegment() {
         if (viewSetup == null) return;
         boolean mph = prefHelper.getSpeedUnit().equals(PreferenceHelper.UNIT_MPH);
-        TextView kmh = settingsView("segUnitKmh");
-        TextView mphView = settingsView("segUnitMph");
-        TextView detail = settingsView("tvSetUnits");
+        TextView kmh = settingsView(R.id.segUnitKmh);
+        TextView mphView = settingsView(R.id.segUnitMph);
+        TextView detail = settingsView(R.id.tvSetUnits);
         kmh.setSelected(!mph);
         mphView.setSelected(mph);
         detail.setText(mph ? "Miles per hour (mph)" : "Kilometres per hour (km/h)");
@@ -1389,9 +1404,9 @@ public class MainActivity extends AppCompatActivity {
     private void updateTempUnitSegment() {
         if (viewSetup == null) return;
         boolean fahr = isTempFahrenheit();
-        TextView segC = settingsView("segTempC");
-        TextView segF = settingsView("segTempF");
-        TextView detail = settingsView("tvSetTempUnits");
+        TextView segC = settingsView(R.id.segTempC);
+        TextView segF = settingsView(R.id.segTempF);
+        TextView detail = settingsView(R.id.tvSetTempUnits);
         if (segC != null) segC.setSelected(!fahr);
         if (segF != null) segF.setSelected(fahr);
         if (detail != null) detail.setText(fahr ? "Degrees Fahrenheit (°F)" : "Degrees Celsius (°C)");
@@ -1408,7 +1423,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void refreshMediaAccessRow() {
-        TextView detail = settingsView("tvSetMediaAccess");
+        TextView detail = settingsView(R.id.tvSetMediaAccess);
         if (detail == null) return;
         if (NotificationAccess.isGranted(this)) {
             detail.setText("Allowed · showing live track info and album art");
@@ -1434,8 +1449,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void refreshAcOverlayRow() {
-        TextView detail = settingsView("tvSetAcOverlay");
-        androidx.appcompat.widget.SwitchCompat sw = settingsView("switchSetAcOverlay");
+        TextView detail = settingsView(R.id.tvSetAcOverlay);
+        androidx.appcompat.widget.SwitchCompat sw = settingsView(R.id.switchSetAcOverlay);
         boolean enabled = prefHelper.isAcHudEnabled();
         boolean permitted = AcOverlayService.canDrawOverlays(this);
         if (sw != null) sw.setChecked(enabled && permitted);
@@ -1488,7 +1503,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void updateClockDetail() {
-        TextView detail = settingsView("tvSetClock");
+        TextView detail = settingsView(R.id.tvSetClock);
         if (detail != null) detail.setText(is24HourClock() ? "Shows 17:30" : "Shows 5:30 PM");
     }
 
@@ -2694,8 +2709,18 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /** The Look page is built the first time it is opened, so Settings itself stays as light as before. */
+    private static final int[] TILE_ROW_IDS = {R.id.rowLookTileDrive, R.id.rowLookTileSpeed, R.id.rowLookTileMedia, R.id.rowLookTilePhone};
+    private static final int[] TILE_UP_IDS = {R.id.btnLookTileUpDrive, R.id.btnLookTileUpSpeed, R.id.btnLookTileUpMedia, R.id.btnLookTileUpPhone};
+    private static final int[] TILE_SWITCH_IDS = {R.id.switchLookTileDrive, R.id.switchLookTileSpeed, R.id.switchLookTileMedia, R.id.switchLookTilePhone};
+    private static final int[] TILE_DETAIL_IDS = {R.id.tvLookTileDrive, R.id.tvLookTileSpeed, R.id.tvLookTileMedia, R.id.tvLookTilePhone};
+    private static final int[] SEG_LOOK_STYLE_IDS = {R.id.segLookStyle0, R.id.segLookStyle1, R.id.segLookStyle2, R.id.segLookStyle3, R.id.segLookStyle4};
+    private static final int[] SEG_LOOK_RADIUS_IDS = {R.id.segLookRadius0, R.id.segLookRadius1, R.id.segLookRadius2};
+    private static final int[] SEG_LOOK_OPACITY_IDS = {R.id.segLookOpacity0, R.id.segLookOpacity1, R.id.segLookOpacity2};
+    private static final int[] SEG_LOOK_TEXT_IDS = {R.id.segLookText0, R.id.segLookText1, R.id.segLookText2};
+    private static final int[] SEG_LOOK_CLOCK_IDS = {R.id.segLookClock0, R.id.segLookClock1, R.id.segLookClock2};
+
     private View inflateLookPage() {
-        android.view.ViewStub stub = settingsView("setPageLookStub");
+        android.view.ViewStub stub = settingsView(R.id.setPageLookStub);
         if (stub == null) return null;
         View page = stub.inflate();
         setupLookPage();
@@ -2703,31 +2728,31 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void setupLookPage() {
-        for (int i = 0; i < Look.STYLE_NAMES.length; i++) {
+        for (int i = 0; i < SEG_LOOK_STYLE_IDS.length; i++) {
             final int style = i;
-            settingsView("segLookStyle" + i).setOnClickListener(v -> {
+            settingsView(SEG_LOOK_STYLE_IDS[i]).setOnClickListener(v -> {
                 prefHelper.applyLookStyle(style);
                 applyLook(true);
             });
         }
-        lookSegments("segLookRadius", "rowLookRadius", Look.RADIUS_NAMES.length, prefHelper::getLookRadius, prefHelper::setLookRadius);
-        lookSegments("segLookOpacity", "rowLookOpacity", Look.OPACITY_NAMES.length, prefHelper::getLookOpacity, prefHelper::setLookOpacity);
-        lookSegments("segLookText", "rowLookText", Look.TEXT_NAMES.length, prefHelper::getLookTextSize, prefHelper::setLookTextSize);
-        lookSegments("segLookClock", "rowLookClockSize", Look.CLOCK_NAMES.length, prefHelper::getClockSize, prefHelper::setClockSize);
-        ((TextView) settingsView("tvLookRadius")).setText("Cards and buttons");
-        ((TextView) settingsView("tvLookOpacity")).setText("See-through amount");
-        ((TextView) settingsView("tvLookText")).setText("All text");
-        ((TextView) settingsView("tvLookClockSize")).setText("Status bar clock");
+        lookSegments(SEG_LOOK_RADIUS_IDS, R.id.rowLookRadius, prefHelper::getLookRadius, prefHelper::setLookRadius);
+        lookSegments(SEG_LOOK_OPACITY_IDS, R.id.rowLookOpacity, prefHelper::getLookOpacity, prefHelper::setLookOpacity);
+        lookSegments(SEG_LOOK_TEXT_IDS, R.id.rowLookText, prefHelper::getLookTextSize, prefHelper::setLookTextSize);
+        lookSegments(SEG_LOOK_CLOCK_IDS, R.id.rowLookClockSize, prefHelper::getClockSize, prefHelper::setClockSize);
+        ((TextView) settingsView(R.id.tvLookRadius)).setText("Cards and buttons");
+        ((TextView) settingsView(R.id.tvLookOpacity)).setText("See-through amount");
+        ((TextView) settingsView(R.id.tvLookText)).setText("All text");
+        ((TextView) settingsView(R.id.tvLookClockSize)).setText("Status bar clock");
 
-        lookSwitch("rowLookSeconds", prefHelper::isClockSeconds, prefHelper::setClockSeconds);
-        lookSwitch("rowLookStatusTemp", prefHelper::isStatusTemp, prefHelper::setStatusTemp);
-        lookSwitch("rowLookStatusGps", prefHelper::isStatusGps, prefHelper::setStatusGps);
-        lookSwitch("rowLookStatusPhone", prefHelper::isStatusPhone, prefHelper::setStatusPhone);
-        lookSwitch("rowLookRailLabels", prefHelper::isRailLabels, prefHelper::setRailLabels);
+        lookSwitch(R.id.rowLookSeconds, prefHelper::isClockSeconds, prefHelper::setClockSeconds);
+        lookSwitch(R.id.rowLookStatusTemp, prefHelper::isStatusTemp, prefHelper::setStatusTemp);
+        lookSwitch(R.id.rowLookStatusGps, prefHelper::isStatusGps, prefHelper::setStatusGps);
+        lookSwitch(R.id.rowLookStatusPhone, prefHelper::isStatusPhone, prefHelper::setStatusPhone);
+        lookSwitch(R.id.rowLookRailLabels, prefHelper::isRailLabels, prefHelper::setRailLabels);
 
-        for (int i = 0; i < TILE_KEYS.length; i++) {
+        for (int i = 0; i < TILE_IDS.length; i++) {
             final String id = TILE_IDS[i];
-            onSettingsRow("rowLookTile" + TILE_KEYS[i], () -> {
+            onSettingsRow(TILE_ROW_IDS[i], () -> {
                 HomeTiles tiles = prefHelper.getHomeTiles();
                 if (tiles.isShown(id) && tiles.visible().size() == 1) {
                     notifier.show(Notifier.Kind.INFO, "Home needs at least one tile");
@@ -2737,20 +2762,20 @@ public class MainActivity extends AppCompatActivity {
                 prefHelper.setHomeTiles(tiles);
                 applyLook(true);
             });
-            settingsView("btnLookTileUp" + TILE_KEYS[i]).setOnClickListener(v -> {
+            settingsView(TILE_UP_IDS[i]).setOnClickListener(v -> {
                 HomeTiles tiles = prefHelper.getHomeTiles();
                 tiles.moveUp(id);
                 prefHelper.setHomeTiles(tiles);
                 applyLook(true);
             });
         }
-        onSettingsRow("rowLookReset", () -> {
+        onSettingsRow(R.id.rowLookReset, () -> {
             prefHelper.resetLook();
             applyLook(true);
         });
 
         // The preview's wallpaper is clipped to the art corner radius.
-        View preview = settingsView("lookPreview");
+        View preview = settingsView(R.id.lookPreview);
         preview.setOutlineProvider(new android.view.ViewOutlineProvider() {
             @Override
             public void getOutline(View view, android.graphics.Outline outline) {
@@ -2764,21 +2789,21 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /** Segments set a value at once; tapping the rest of the row steps to the next value. */
-    private void lookSegments(String prefix, String rowId, int count, IntPref getter, IntSetter setter) {
-        for (int i = 0; i < count; i++) {
+    private void lookSegments(int[] segIds, int rowId, IntPref getter, IntSetter setter) {
+        for (int i = 0; i < segIds.length; i++) {
             final int value = i;
-            settingsView(prefix + i).setOnClickListener(v -> {
+            settingsView(segIds[i]).setOnClickListener(v -> {
                 setter.set(value);
                 applyLook(true);
             });
         }
         onSettingsRow(rowId, () -> {
-            setter.set((getter.get() + 1) % count);
+            setter.set((getter.get() + 1) % segIds.length);
             applyLook(true);
         });
     }
 
-    private void lookSwitch(String rowId, BoolPref getter, BoolSetter setter) {
+    private void lookSwitch(int rowId, BoolPref getter, BoolSetter setter) {
         onSettingsRow(rowId, () -> {
             setter.set(!getter.get());
             applyLook(true);
@@ -2787,35 +2812,35 @@ public class MainActivity extends AppCompatActivity {
 
     /** Shows the saved Look settings on the Look page: segments, switches, swatches and tile order. */
     private void refreshLookPage() {
-        if (viewSetup == null || settingsView("setPageLook") == null) return;
+        if (viewSetup == null || settingsView(R.id.setPageLook) == null) return;
         Look look = skin.look();
-        selectSegment("segLookStyle", Look.STYLE_NAMES.length, look.style);
-        selectSegment("segLookRadius", Look.RADIUS_NAMES.length, look.radius);
-        selectSegment("segLookOpacity", Look.OPACITY_NAMES.length, look.opacity);
-        selectSegment("segLookText", Look.TEXT_NAMES.length, look.textSize);
-        selectSegment("segLookClock", Look.CLOCK_NAMES.length, prefHelper.getClockSize());
-        ((TextView) settingsView("tvLookStyle")).setText(Look.STYLE_DETAILS[look.style]);
+        selectSegment(SEG_LOOK_STYLE_IDS, look.style);
+        selectSegment(SEG_LOOK_RADIUS_IDS, look.radius);
+        selectSegment(SEG_LOOK_OPACITY_IDS, look.opacity);
+        selectSegment(SEG_LOOK_TEXT_IDS, look.textSize);
+        selectSegment(SEG_LOOK_CLOCK_IDS, prefHelper.getClockSize());
+        ((TextView) settingsView(R.id.tvLookStyle)).setText(Look.STYLE_DETAILS[look.style]);
         int wp = prefHelper.getLookWallpaper();
-        ((TextView) settingsView("tvLookWallpaper")).setText(wp == Look.WALLPAPER_CUSTOM
+        ((TextView) settingsView(R.id.tvLookWallpaper)).setText(wp == Look.WALLPAPER_CUSTOM
                 ? "Your image. Tap it again to choose another" : Look.WALLPAPER_NAMES[wp]);
         int accentIndex = Look.accentIndex(look.accent);
-        ((TextView) settingsView("tvLookAccent")).setText(accentIndex == 0
+        ((TextView) settingsView(R.id.tvLookAccent)).setText(accentIndex == 0
                 ? "From the style" : Look.ACCENT_NAMES[accentIndex]);
-        ((androidx.appcompat.widget.SwitchCompat) settingsView("switchLookSeconds")).setChecked(prefHelper.isClockSeconds());
-        ((androidx.appcompat.widget.SwitchCompat) settingsView("switchLookStatusTemp")).setChecked(prefHelper.isStatusTemp());
-        ((androidx.appcompat.widget.SwitchCompat) settingsView("switchLookStatusGps")).setChecked(prefHelper.isStatusGps());
-        ((androidx.appcompat.widget.SwitchCompat) settingsView("switchLookStatusPhone")).setChecked(prefHelper.isStatusPhone());
-        ((androidx.appcompat.widget.SwitchCompat) settingsView("switchLookRailLabels")).setChecked(prefHelper.isRailLabels());
-        ((TextView) settingsView("tvLookSeconds")).setText(is24HourClock() ? "Shows 17:30:05" : "Shows 5:30:05 PM");
+        ((androidx.appcompat.widget.SwitchCompat) settingsView(R.id.switchLookSeconds)).setChecked(prefHelper.isClockSeconds());
+        ((androidx.appcompat.widget.SwitchCompat) settingsView(R.id.switchLookStatusTemp)).setChecked(prefHelper.isStatusTemp());
+        ((androidx.appcompat.widget.SwitchCompat) settingsView(R.id.switchLookStatusGps)).setChecked(prefHelper.isStatusGps());
+        ((androidx.appcompat.widget.SwitchCompat) settingsView(R.id.switchLookStatusPhone)).setChecked(prefHelper.isStatusPhone());
+        ((androidx.appcompat.widget.SwitchCompat) settingsView(R.id.switchLookRailLabels)).setChecked(prefHelper.isRailLabels());
+        ((TextView) settingsView(R.id.tvLookSeconds)).setText(is24HourClock() ? "Shows 17:30:05" : "Shows 5:30:05 PM");
 
         // Tile rows follow the Home order.
         HomeTiles tiles = prefHelper.getHomeTiles();
-        View first = settingsView("rowLookTileDrive");
+        View first = settingsView(R.id.rowLookTileDrive);
         LinearLayout page = (LinearLayout) first.getParent();
         int at = page.getChildCount();
-        View[] rows = new View[TILE_KEYS.length];
-        for (int i = 0; i < TILE_KEYS.length; i++) {
-            rows[i] = settingsView("rowLookTile" + TILE_KEYS[i]);
+        View[] rows = new View[TILE_ROW_IDS.length];
+        for (int i = 0; i < TILE_ROW_IDS.length; i++) {
+            rows[i] = settingsView(TILE_ROW_IDS[i]);
             at = Math.min(at, page.indexOfChild(rows[i]));
         }
         for (View row : rows) page.removeView(row);
@@ -2825,8 +2850,8 @@ public class MainActivity extends AppCompatActivity {
             int i = java.util.Arrays.asList(TILE_IDS).indexOf(order.get(n));
             page.addView(rows[i], at + n);
             boolean shown = tiles.isShown(TILE_IDS[i]);
-            ((androidx.appcompat.widget.SwitchCompat) settingsView("switchLookTile" + TILE_KEYS[i])).setChecked(shown);
-            ((TextView) settingsView("tvLookTile" + TILE_KEYS[i])).setText(shown
+            ((androidx.appcompat.widget.SwitchCompat) settingsView(TILE_SWITCH_IDS[i])).setChecked(shown);
+            ((TextView) settingsView(TILE_DETAIL_IDS[i])).setText(shown
                     ? "Shown, place " + (visible.indexOf(TILE_IDS[i]) + 1) + " of " + visible.size() : "Hidden");
         }
 
@@ -2834,15 +2859,15 @@ public class MainActivity extends AppCompatActivity {
         buildWallpaperSwatches(wp);
     }
 
-    private void selectSegment(String prefix, int count, int selected) {
-        for (int i = 0; i < count; i++) {
-            View seg = settingsView(prefix + i);
+    private void selectSegment(int[] segIds, int selected) {
+        for (int i = 0; i < segIds.length; i++) {
+            View seg = settingsView(segIds[i]);
             if (seg != null) seg.setSelected(i == selected);
         }
     }
 
     private void buildAccentSwatches(int selected) {
-        LinearLayout strip = settingsView("lookAccents");
+        LinearLayout strip = settingsView(R.id.lookAccents);
         strip.removeAllViews();
         int size = dp(52), gap = dp(7);
         for (int i = 0; i < Look.ACCENT_IDS.length; i++) {
@@ -2869,7 +2894,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void buildWallpaperSwatches(int selected) {
-        LinearLayout strip = settingsView("lookWallpapers");
+        LinearLayout strip = settingsView(R.id.lookWallpapers);
         strip.removeAllViews();
         int w = dp(96), h = dp(64), gap = dp(12);
         float radius = dp(12);
@@ -2983,6 +3008,7 @@ public class MainActivity extends AppCompatActivity {
                 return viewApps;
             case SCREEN_SETUP:
                 if (viewSetup == null) {
+                    settingsViewCache.clear();
                     viewSetup = inflater.inflate(R.layout.view_setup, viewContainer, false);
                     setupSetupWidgets();
                 }
@@ -3537,7 +3563,7 @@ public class MainActivity extends AppCompatActivity {
             prefHelper.setOnlineWeatherAllowed(true);
             prefHelper.setAutoWeatherEnabled(true);
             if (viewSetup != null) {
-                androidx.appcompat.widget.SwitchCompat swWeather = settingsView("switchSetOnlineWeather");
+                androidx.appcompat.widget.SwitchCompat swWeather = settingsView(R.id.switchSetOnlineWeather);
                 if (swWeather != null) swWeather.setChecked(true);
             }
             thermometerWatcher.clearManualCalibration();
