@@ -15,68 +15,70 @@
         android:orientation="horizontal">
 
         <!-- Drive -->
-        <LinearLayout
+        <FrameLayout
             android:id="@+id/tileDrive"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="544"
-            android:orientation="vertical"
             android:padding="@dimen/ad_tile_padding"
             android:elevation="2dp"
             android:background="@drawable/ad_bg_tile">
 
-            <TextView
-                style="@style/Widget.ApexDrive.TileHeader"
-                app:drawableStartCompat="@drawable/ic_hdr_navigation"
-                android:text="Drive" />
-
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="@dimen/ad_target"
-                android:layout_marginTop="12dp"
-                android:orientation="horizontal">
+                android:layout_height="wrap_content"
+                android:layout_gravity="top"
+                android:orientation="vertical">
 
-                <com.apexdrive.launcher.ui.CenteredIconButton
-                    android:id="@+id/btnPlaceHome"
-                    style="@style/Widget.ApexDrive.Button"
-                    android:layout_width="0dp"
-                    android:layout_weight="1"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="12dp"
-                    app:drawableStartCompat="@drawable/ic_btn_home"
-                    android:text="Home" />
+                <TextView
+                    style="@style/Widget.ApexDrive.TileHeader"
+                    app:drawableStartCompat="@drawable/ic_hdr_navigation"
+                    android:text="Drive" />
 
-                <com.apexdrive.launcher.ui.CenteredIconButton
-                    android:id="@+id/btnPlaceWork"
-                    style="@style/Widget.ApexDrive.Button"
-                    android:layout_width="0dp"
-                    android:layout_weight="1"
-                    android:layout_marginStart="12dp"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="12dp"
-                    app:drawableStartCompat="@drawable/ic_btn_work"
-                    android:text="Work" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/ad_target"
+                    android:layout_marginTop="12dp"
+                    android:orientation="horizontal">
 
-                <com.apexdrive.launcher.ui.CenteredIconButton
-                    android:id="@+id/btnPlaceFuel"
-                    style="@style/Widget.ApexDrive.Button"
-                    android:layout_width="0dp"
-                    android:layout_weight="1"
-                    android:layout_marginStart="12dp"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="12dp"
-                    app:drawableStartCompat="@drawable/ic_btn_local_gas_station"
-                    android:text="Fuel" />
+                    <com.apexdrive.launcher.ui.CenteredIconButton
+                        android:id="@+id/btnPlaceHome"
+                        style="@style/Widget.ApexDrive.Button"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        app:drawableStartCompat="@drawable/ic_btn_home"
+                        android:text="Home" />
+
+                    <com.apexdrive.launcher.ui.CenteredIconButton
+                        android:id="@+id/btnPlaceWork"
+                        style="@style/Widget.ApexDrive.Button"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:layout_marginStart="12dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        app:drawableStartCompat="@drawable/ic_btn_work"
+                        android:text="Work" />
+
+                    <com.apexdrive.launcher.ui.CenteredIconButton
+                        android:id="@+id/btnPlaceFuel"
+                        style="@style/Widget.ApexDrive.Button"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:layout_marginStart="12dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        app:drawableStartCompat="@drawable/ic_btn_local_gas_station"
+                        android:text="Fuel" />
+                </LinearLayout>
             </LinearLayout>
-
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_gravity="bottom"
                 android:orientation="horizontal"
                 android:gravity="center_vertical">
 
@@ -99,60 +101,62 @@
                     android:textColor="@color/ad_label_3"
                     android:visibility="invisible" />
             </LinearLayout>
-        </LinearLayout>
+        </FrameLayout>
 
         <!-- Speed -->
-        <LinearLayout
+        <FrameLayout
             android:id="@+id/tileSpeed"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="328"
             android:layout_marginStart="@dimen/ad_tile_gap"
-            android:orientation="vertical"
             android:padding="@dimen/ad_tile_padding"
             android:elevation="2dp"
             android:background="@drawable/ad_bg_tile">
 
-            <TextView
-                style="@style/Widget.ApexDrive.TileHeader"
-                app:drawableStartCompat="@drawable/ic_hdr_speed"
-                android:text="Speed" />
-
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:orientation="horizontal"
-                android:baselineAligned="true">
+                android:layout_gravity="top"
+                android:orientation="vertical">
 
                 <TextView
-                    android:id="@+id/tvSpeed"
-                    style="@style/TextAppearance.ApexDrive.Speed"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="-24dp"
-                    android:text="–" />
+                    style="@style/Widget.ApexDrive.TileHeader"
+                    app:drawableStartCompat="@drawable/ic_hdr_speed"
+                    android:text="Speed" />
 
-                <TextView
-                    android:id="@+id/tvSpeedUnit"
-                    style="@style/TextAppearance.ApexDrive.Label"
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="10dp"
-                    android:fontFamily="@font/atkinson_next_medium"
-                    android:textColor="@color/ad_label_2"
-                    android:text="km/h" />
+                    android:layout_marginTop="16dp"
+                    android:orientation="horizontal"
+                    android:baselineAligned="true">
+
+                    <TextView
+                        android:id="@+id/tvSpeed"
+                        style="@style/TextAppearance.ApexDrive.Speed"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="-24dp"
+                        android:text="–" />
+
+                    <TextView
+                        android:id="@+id/tvSpeedUnit"
+                        style="@style/TextAppearance.ApexDrive.Label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="10dp"
+                        android:fontFamily="@font/atkinson_next_medium"
+                        android:textColor="@color/ad_label_2"
+                        android:text="km/h" />
+                </LinearLayout>
             </LinearLayout>
-
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1" />
 
             <LinearLayout
                 android:id="@+id/rowTripContainer"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_gravity="bottom"
                 android:orientation="horizontal">
 
                 <TextView
@@ -182,7 +186,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:visibility="gone" />
-        </LinearLayout>
+        </FrameLayout>
     </LinearLayout>
 
     <LinearLayout
@@ -225,56 +229,58 @@
                     android:importantForAccessibility="no" />
             </FrameLayout>
 
-            <LinearLayout
+            <FrameLayout
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:orientation="vertical"
                 android:paddingStart="20dp"
                 android:paddingTop="16dp"
                 android:paddingEnd="16dp"
                 android:paddingBottom="16dp">
 
-                <TextView
-                    android:id="@+id/tvTrackTitle"
-                    style="@style/TextAppearance.ApexDrive.Glance"
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:fontFamily="@font/atkinson_next_semibold"
-                    android:singleLine="true"
-                    android:ellipsize="end"
-                    android:text="Nothing playing" />
+                    android:layout_gravity="top"
+                    android:orientation="vertical">
 
-                <TextView
-                    android:id="@+id/tvTrackArtist"
-                    style="@style/TextAppearance.ApexDrive.Label"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:fontFamily="@font/atkinson_next_regular"
-                    android:textColor="@color/ad_label_2"
-                    android:singleLine="true"
-                    android:ellipsize="end"
-                    android:text="Play from phone or radio" />
+                    <TextView
+                        android:id="@+id/tvTrackTitle"
+                        style="@style/TextAppearance.ApexDrive.Glance"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/atkinson_next_semibold"
+                        android:singleLine="true"
+                        android:ellipsize="end"
+                        android:text="Nothing playing" />
 
-                <TextView
-                    android:id="@+id/tvTrackSource"
-                    style="@style/TextAppearance.ApexDrive.Caption"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:textColor="@color/ad_label_3"
-                    android:singleLine="true"
-                    android:ellipsize="end" />
+                    <TextView
+                        android:id="@+id/tvTrackArtist"
+                        style="@style/TextAppearance.ApexDrive.Label"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:fontFamily="@font/atkinson_next_regular"
+                        android:textColor="@color/ad_label_2"
+                        android:singleLine="true"
+                        android:ellipsize="end"
+                        android:text="Play from phone or radio" />
 
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1" />
+                    <TextView
+                        android:id="@+id/tvTrackSource"
+                        style="@style/TextAppearance.ApexDrive.Caption"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:textColor="@color/ad_label_3"
+                        android:singleLine="true"
+                        android:ellipsize="end" />
+                </LinearLayout>
 
                 <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_gravity="bottom"
                     android:orientation="horizontal">
 
                     <ImageButton
@@ -297,78 +303,80 @@
                         android:src="@drawable/ic_sym_skip_next_fill"
                         android:contentDescription="Next" />
                 </LinearLayout>
-            </LinearLayout>
+            </FrameLayout>
         </LinearLayout>
 
         <!-- Phone -->
-        <LinearLayout
+        <FrameLayout
             android:id="@+id/cardBluetooth"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="328"
             android:layout_marginStart="@dimen/ad_tile_gap"
-            android:orientation="vertical"
             android:padding="@dimen/ad_tile_padding"
             android:elevation="2dp"
             android:clickable="true"
             android:focusable="true"
             android:background="@drawable/ad_bg_tile_pressable">
 
-            <TextView
-                style="@style/Widget.ApexDrive.TileHeader"
-                app:drawableStartCompat="@drawable/ic_hdr_phone_iphone"
-                android:text="Phone" />
-
-            <TextView
-                android:id="@+id/tvBtDeviceName"
-                style="@style/TextAppearance.ApexDrive.Glance"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:fontFamily="@font/atkinson_next_semibold"
-                android:singleLine="true"
-                android:ellipsize="end"
-                android:text="No phone" />
-
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
-
-                <ImageView
-                    android:id="@+id/ivBtStatusDot"
-                    android:layout_width="12dp"
-                    android:layout_height="12dp"
-                    android:src="@drawable/ad_dot"
-                    app:tint="@color/ad_label_3"
-                    android:importantForAccessibility="no" />
+                android:layout_gravity="top"
+                android:orientation="vertical">
 
                 <TextView
-                    android:id="@+id/tvBtStatusBadge"
-                    style="@style/Widget.ApexDrive.Chip"
+                    style="@style/Widget.ApexDrive.TileHeader"
+                    app:drawableStartCompat="@drawable/ic_hdr_phone_iphone"
+                    android:text="Phone" />
+
+                <TextView
+                    android:id="@+id/tvBtDeviceName"
+                    style="@style/TextAppearance.ApexDrive.Glance"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:fontFamily="@font/atkinson_next_semibold"
+                    android:singleLine="true"
+                    android:ellipsize="end"
+                    android:text="No phone" />
+
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:textSize="@dimen/ad_text_label"
-                    android:text="Not connected" />
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+
+                    <ImageView
+                        android:id="@+id/ivBtStatusDot"
+                        android:layout_width="12dp"
+                        android:layout_height="12dp"
+                        android:src="@drawable/ad_dot"
+                        app:tint="@color/ad_label_3"
+                        android:importantForAccessibility="no" />
+
+                    <TextView
+                        android:id="@+id/tvBtStatusBadge"
+                        style="@style/Widget.ApexDrive.Chip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:textSize="@dimen/ad_text_label"
+                        android:text="Not connected" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvBtProfileDetail"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone" />
             </LinearLayout>
-
-            <TextView
-                android:id="@+id/tvBtProfileDetail"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:visibility="gone" />
-
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1" />
 
             <com.apexdrive.launcher.ui.CenteredIconButton
                 android:id="@+id/btnLaunchCarPlay"
                 style="@style/Widget.ApexDrive.Button.Primary"
                 android:layout_width="match_parent"
+                android:layout_gravity="bottom"
                 app:drawableStartCompat="@drawable/ic_btn_cast"
                 android:text="Open CarPlay" />
 
@@ -377,6 +385,6 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:visibility="gone" />
-        </LinearLayout>
+        </FrameLayout>
     </LinearLayout>
 </LinearLayout>

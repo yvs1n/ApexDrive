@@ -3171,8 +3171,18 @@ public class MainActivity extends AppCompatActivity {
 
     private void showView(View targetView, View activeRailBtn) {
         currentActiveRailBtn = activeRailBtn;
-        viewContainer.removeAllViews();
-        viewContainer.addView(targetView);
+        if (targetView.getParent() == null) {
+            viewContainer.addView(targetView);
+        }
+        // Keep inflated screens attached and toggle VISIBLE/GONE to avoid full detach/relayout
+        // on tab switches. GONE views do not receive touches, animate, or expose accessibility nodes.
+        for (int i = 0; i < viewContainer.getChildCount(); i++) {
+            View child = viewContainer.getChildAt(i);
+            int vis = (child == targetView) ? View.VISIBLE : View.GONE;
+            if (child.getVisibility() != vis) {
+                child.setVisibility(vis);
+            }
+        }
         updateRailAppearance(activeRailBtn);
     }
 

@@ -178,78 +178,86 @@
     </LinearLayout>
 
     <!-- Other phones -->
-    <LinearLayout
+    <FrameLayout
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="328"
         android:layout_marginStart="@dimen/ad_tile_gap"
-        android:orientation="vertical"
         android:padding="@dimen/ad_tile_padding"
         android:elevation="2dp"
         android:background="@drawable/ad_bg_tile">
 
-        <TextView
-            style="@style/Widget.ApexDrive.TileHeader"
-            android:text="Other phones" />
-
         <LinearLayout
-            android:id="@+id/llOtherPhones"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical" />
+            android:layout_gravity="top"
+            android:orientation="vertical">
 
-        <LinearLayout
-            android:id="@+id/rowPairPhone"
-            style="@style/Widget.ApexDrive.Row"
-            android:layout_marginTop="12dp"
-            android:clickable="true"
-            android:focusable="true">
-
-            <ImageView
-                android:id="@+id/ivPairIcon"
-                style="@style/Widget.ApexDrive.RowIcon"
-                android:src="@drawable/ic_sym_add" />
+            <TextView
+                style="@style/Widget.ApexDrive.TileHeader"
+                android:text="Other phones" />
 
             <LinearLayout
-                android:layout_width="0dp"
+                android:id="@+id/llOtherPhones"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
+                android:orientation="vertical" />
 
-                <TextView
-                    android:id="@+id/tvPairTitle"
-                    style="@style/Widget.ApexDrive.RowTitle"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Pair a phone" />
+            <LinearLayout
+                android:id="@+id/rowPairPhone"
+                style="@style/Widget.ApexDrive.Row"
+                android:layout_marginTop="12dp"
+                android:clickable="true"
+                android:focusable="true">
 
-                <TextView
-                    android:id="@+id/tvPairDetail"
-                    style="@style/Widget.ApexDrive.RowDetail"
-                    android:layout_width="match_parent"
+                <ImageView
+                    android:id="@+id/ivPairIcon"
+                    style="@style/Widget.ApexDrive.RowIcon"
+                    android:src="@drawable/ic_sym_add" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:text="About 1 minute" />
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvPairTitle"
+                        style="@style/Widget.ApexDrive.RowTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Pair a phone" />
+
+                    <TextView
+                        android:id="@+id/tvPairDetail"
+                        style="@style/Widget.ApexDrive.RowDetail"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="About 1 minute" />
+                </LinearLayout>
             </LinearLayout>
         </LinearLayout>
 
-        <View
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1" />
-
-        <TextView
-            style="@style/TextAppearance.ApexDrive.Label"
-            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="CarPlay not starting?" />
+            android:layout_gravity="bottom"
+            android:orientation="vertical">
 
-        <Button
-            android:id="@+id/btnShowSteps"
-            style="@style/Widget.ApexDrive.Button.Quiet"
-            android:layout_width="wrap_content"
-            android:layout_marginTop="4dp"
-            android:paddingStart="0dp"
-            android:gravity="start|center_vertical"
-            android:text="Show steps" />
-    </LinearLayout>
+            <TextView
+                style="@style/TextAppearance.ApexDrive.Label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="CarPlay not starting?" />
+
+            <Button
+                android:id="@+id/btnShowSteps"
+                style="@style/Widget.ApexDrive.Button.Quiet"
+                android:layout_width="wrap_content"
+                android:layout_marginTop="4dp"
+                android:paddingStart="0dp"
+                android:gravity="start|center_vertical"
+                android:text="Show steps" />
+        </LinearLayout>
+    </FrameLayout>
 </LinearLayout>
