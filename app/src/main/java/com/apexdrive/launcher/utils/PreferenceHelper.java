@@ -419,4 +419,35 @@ public class PreferenceHelper {
         }
         prefs.edit().putString(KEY_RECENT_PLACES, sb.toString()).apply();
     }
+
+    // --- Priority Bluetooth auto-connect policy (prevents multiple phones fighting for car) ---
+    private static final String KEY_BT_PRIORITY_AUTO = "bt_priority_auto";
+    private static final String KEY_BT_PRIORITY_EXCLUSIVE = "bt_priority_exclusive";
+
+    public boolean isBtPriorityAutoConnect() {
+        return prefs.getBoolean(KEY_BT_PRIORITY_AUTO, true);
+    }
+
+    public void setBtPriorityAutoConnect(boolean enabled) {
+        prefs.edit().putBoolean(KEY_BT_PRIORITY_AUTO, enabled).apply();
+    }
+
+    public boolean isBtPriorityExclusive() {
+        return prefs.getBoolean(KEY_BT_PRIORITY_EXCLUSIVE, false);
+    }
+
+    public void setBtPriorityExclusive(boolean exclusive) {
+        prefs.edit().putBoolean(KEY_BT_PRIORITY_EXCLUSIVE, exclusive).apply();
+    }
+
+    // --- ApexDrive AC Climate HUD overlay (driven by CANbus 0x0509) ---
+    private static final String KEY_AC_HUD_ENABLED = "ac_hud_enabled";
+
+    public boolean isAcHudEnabled() {
+        return prefs.getBoolean(KEY_AC_HUD_ENABLED, true);
+    }
+
+    public void setAcHudEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_AC_HUD_ENABLED, enabled).apply();
+    }
 }

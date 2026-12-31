@@ -71,11 +71,12 @@ public class BluetoothWatcher {
     private static final String ACTION_TW_BT_DISCONNECTED_SIMPLE = "com.android.bt.disconnected";
     private static final String ACTION_EASYCONN_BT_CONNECTED = "net.easyconn.bt.connected";
     private static final String ACTION_EASYCONN_BT_OPENED = "net.easyconn.bt.opened";
+    private static final String ACTION_ZLINK_STATUS = "com.zjinnova.zlink";
 
     /** Vendor head-unit broadcasts. They only trigger a re-check; they are not evidence. */
     private static final String[] VENDOR_STATE_ACTIONS = {
             ACTION_TW_BT_RECV, ACTION_TW_BT_CONNECTED_SIMPLE, ACTION_TW_BT_DISCONNECTED_SIMPLE,
-            ACTION_EASYCONN_BT_CONNECTED, ACTION_EASYCONN_BT_OPENED,
+            ACTION_EASYCONN_BT_CONNECTED, ACTION_EASYCONN_BT_OPENED, ACTION_ZLINK_STATUS,
             "com.goc.bluetooth.connected", "com.goc.bluetooth.disconnected",
             "com.android.ecar.bluetooth.connected",
             "com.syu.bt.connected", "com.syu.bt.disconnected",
@@ -122,11 +123,12 @@ public class BluetoothWatcher {
     private String lastName;
     private String lastDetail;
 
-    // Topway MCU Bluetooth state reported by com.tw.bt (ATBluetoothService)
+    // Topway MCU Bluetooth state reported by com.tw.bt (ATBluetoothService) & TopwayBtManager (TWUtil ch=8)
     private boolean twBtKnown;
     private boolean twBtConnected;
     private String twBtName = "";
     private String twBtAddress = "";
+    private TopwayBtManager.Listener twBtMgrListener;
 
     private volatile BluetoothDevice connectedDevice = null;
     private volatile String stateDiagnostics = "not started";
@@ -198,6 +200,11 @@ public class BluetoothWatcher {
             addLog("registerReceiver failed: " + e.getClass().getSimpleName());
         }
 
+        if (TopwayBtManager.isAvailable()) {
+            twBtMgrListener = () -> postRefresh("TopwayBt(ch=8)", false);
+            TopwayBtManager.getInstance().addListener(twBtMgrListener);
+        }
+
         w.post(new Runnable() {
             @Override
             public void run() {
@@ -217,6 +224,10 @@ public class BluetoothWatcher {
         work = null;
         workThread = null;
 
+        if (twBtMgrListener != null) {
+            TopwayBtManager.getInstance().removeListener(twBtMgrListener);
+            twBtMgrListener = null;
+        }
         if (receiver != null) {
             try {
                 context.unregisterReceiver(receiver);
@@ -318,6 +329,15 @@ public class BluetoothWatcher {
             twBtKnown = true;
             twBtConnected = false;
             refresh("broadcast " + action, false);
+        } else if (ACTION_ZLINK_STATUS.equals(action)) {
+            String st = intent.getStringExtra("status");
+            if ("CONNECTED".equals(st)) {
+                addLog("zlink CarPlay connected");
+                refresh("zlink CONNECTED", true);
+            } else if ("DISCONNECT".equals(st)) {
+                addLog("zlink CarPlay disconnected");
+                refresh("zlink DISCONNECT", true);
+            }
         } else {
             // Bond change, adapter-level connection change, vendor actions: re-check only.
             refresh("broadcast " + action, false);
@@ -467,11 +487,20 @@ public class BluetoothWatcher {
     private void refresh(String reason, boolean force) {
         if (!isRunning) return;
 
+        TopwayBtManager twMgr = TopwayBtManager.getInstance();
+        boolean mgrConnected = TopwayBtManager.isAvailable() && twMgr.isConnected();
+        boolean anyTwConnected = mgrConnected || twBtConnected;
+        String effectiveTwName = mgrConnected && !twMgr.getConnectedName().isEmpty()
+                ? twMgr.getConnectedName()
+                : (!twBtName.isEmpty() ? twBtName : "Car Bluetooth");
+        if (mgrConnected && !twMgr.getConnectedMac().isEmpty()) {
+            twBtAddress = twMgr.getConnectedMac();
+        }
+
         if (bluetoothAdapter == null || !bluetoothAdapter.isEnabled()) {
             evidence.clear();
-            if (twBtConnected) {
-                String name = !twBtName.isEmpty() ? twBtName : "Car Bluetooth";
-                publish(reason, force, true, null, name, "Connected (Car MCU)", 0);
+            if (anyTwConnected) {
+                publish(reason, force, true, null, effectiveTwName, "Connected (Car MCU)", 0);
                 return;
             }
             String detail = bluetoothAdapter == null ? "Bluetooth Not Supported" : "Bluetooth Off";
@@ -537,9 +566,8 @@ public class BluetoothWatcher {
         if (device != null) {
             publish(reason, force, true, device, getDeviceDisplayName(device),
                     BluetoothEvidence.describeProfiles(evidence.signalsFor(primary)), bondedCount);
-        } else if (twBtConnected) {
-            String name = !twBtName.isEmpty() ? twBtName : "Car Bluetooth";
-            publish(reason, force, true, null, name, "Connected (Car MCU)", bondedCount);
+        } else if (anyTwConnected) {
+            publish(reason, force, true, null, effectiveTwName, "Connected (Car MCU)", bondedCount);
         } else {
             String detail = bondedCount > 0
                     ? "Ready to Connect (" + bondedCount + " Paired)"
@@ -600,6 +628,14 @@ public class BluetoothWatcher {
 
     public BluetoothDevice getConnectedDevice() {
         return connectedDevice;
+    }
+
+    public String getTopwayConnectedAddress() {
+        if (TopwayBtManager.isAvailable()) {
+            String mac = TopwayBtManager.getInstance().getConnectedMac();
+            if (!mac.isEmpty()) return mac;
+        }
+        return twBtAddress;
     }
 
     /**
@@ -896,6 +932,9 @@ public class BluetoothWatcher {
     public String getDiagnostics() {
         StringBuilder sb = new StringBuilder();
         sb.append("Bluetooth state: ").append(stateDiagnostics).append('\n');
+        if (TopwayBtManager.isAvailable()) {
+            sb.append(TopwayBtManager.getInstance().getDiagnostics());
+        }
         sb.append("Hidden APIs: ").append(BtHiddenApi.outcomeSummary()).append('\n');
         sb.append("Hints (not evidence): ").append(hintDiagnostics).append('\n');
         synchronized (log) {

@@ -59,7 +59,10 @@ import com.apexdrive.launcher.services.BluetoothWatcher;
 import com.apexdrive.launcher.services.CarButtonMonitor;
 import com.apexdrive.launcher.services.CarPlayLink;
 import com.apexdrive.launcher.services.CarThermometerWatcher;
+import com.apexdrive.launcher.services.SantaFeAcDecoder;
+import com.apexdrive.launcher.services.TopwayBtManager;
 import com.apexdrive.launcher.services.TopwayRadio;
+import com.apexdrive.launcher.services.TwBus;
 import com.apexdrive.launcher.services.TwCarData;
 import com.apexdrive.launcher.services.GpsTelemetryManager;
 import com.apexdrive.launcher.services.MediaStateHolder;
@@ -92,6 +95,19 @@ public class MainActivity extends AppCompatActivity {
     private BluetoothWatcher btWatcher;
     private CarThermometerWatcher thermometerWatcher;
     private TopwayRadio topwayRadio;
+    private TwBus.Listener acBusListener;
+    private SantaFeAcDecoder.AcState lastAcState;
+    private View acHudOverlay;
+    private final Runnable hideAcHudRunnable = this::hideAcHud;
+
+    private TopwayBtManager.Listener topwayBtListener;
+    private AlertDialog addBtDeviceDialog;
+    private LinearLayout activeTopwayDialogList;
+    private LinearLayout activeScanList;
+    private TextView activeScanHeader;
+    private int priorityConnectAttempts = 0;
+    private boolean userManuallyChoseBt = false;
+    private final Runnable priorityConnectRetry = this::maybeAutoConnectPriorityPhone;
 
     private AlertDialog deviceSelectorDialog;
     private boolean isBtConnecting = false;
@@ -180,6 +196,8 @@ public class MainActivity extends AppCompatActivity {
             initCarThermometer();
             initMediaReceiver();
             initTopwayRadio();
+            initAcHud();
+            initTopwayBt();
 
             android.content.SharedPreferences display = getSharedPreferences("ad_display", MODE_PRIVATE);
             int restoreTab = display.getInt("reopen_tab", -1);
@@ -544,7 +562,15 @@ public class MainActivity extends AppCompatActivity {
         View rowSettings = viewCarPlay.findViewById(R.id.rowPhoneSettings);
         if (rowSettings != null) rowSettings.setOnClickListener(v -> openBluetoothManager());
         View rowPair = viewCarPlay.findViewById(R.id.rowPairPhone);
-        if (rowPair != null) rowPair.setOnClickListener(v -> openBluetoothManager());
+        if (rowPair != null) {
+            rowPair.setOnClickListener(v -> {
+                if (TopwayBtManager.isAvailable()) {
+                    showAddBluetoothDeviceDialog();
+                } else {
+                    openBluetoothManager();
+                }
+            });
+        }
         View steps = viewCarPlay.findViewById(R.id.btnShowSteps);
         if (steps != null) steps.setOnClickListener(v -> showCarPlaySteps());
         refreshOtherPhones();
@@ -593,16 +619,56 @@ public class MainActivity extends AppCompatActivity {
                 }
             } catch (Exception ignored) {}
         }
-        // Topway units manage paired phones on the MCU (com.tw.bt); offer one-tap reconnect here.
-        if (shown == 0 && TwCarData.isAvailable()) {
-            View row = getLayoutInflater().inflate(R.layout.item_phone_row, list, false);
-            ((TextView) row.findViewById(R.id.tvPhoneRowName)).setText("Reconnect car Bluetooth");
-            ((TextView) row.findViewById(R.id.tvPhoneRowDetail)).setText("Last paired phone via MCU");
-            row.setOnClickListener(v -> {
-                if (btWatcher != null) btWatcher.requestTopwayReconnect();
-                notifier.show(Notifier.Kind.INFO, "Reconnecting car Bluetooth");
+        // Topway units manage paired phones on the MCU (TWUtil ch=8). Show real paired list + priority controls.
+        if (shown == 0 && TopwayBtManager.isAvailable()) {
+            TopwayBtManager mgr = TopwayBtManager.getInstance();
+            String priorityMac = TopwayBtManager.normalizeMac(prefHelper.getSelectedDriverDevice());
+            String activeMac = TopwayBtManager.normalizeMac(mgr.getConnectedMac());
+            List<TopwayBtManager.Device> paired = mgr.getPairedDevices();
+            for (TopwayBtManager.Device dev : paired) {
+                if (shown >= 4) break;
+                View row = getLayoutInflater().inflate(R.layout.item_phone_row, list, false);
+                boolean isConn = mgr.isConnected() && dev.mac.equals(activeMac);
+                boolean isPrio = !priorityMac.isEmpty() && dev.mac.equals(priorityMac);
+                ((TextView) row.findViewById(R.id.tvPhoneRowName)).setText((isPrio ? "★ " : "") + dev.name);
+                String sub = isConn ? "Connected" : (isPrio ? "Priority auto-connect" : "Paired · tap for options");
+                ((TextView) row.findViewById(R.id.tvPhoneRowDetail)).setText(sub);
+                row.setOnClickListener(v -> showTopwayDeviceOptionsDialog(dev));
+                list.addView(row);
+                shown++;
+            }
+            if (shown == 0) {
+                View row = getLayoutInflater().inflate(R.layout.item_phone_row, list, false);
+                ((TextView) row.findViewById(R.id.tvPhoneRowName)).setText("Refresh paired devices");
+                ((TextView) row.findViewById(R.id.tvPhoneRowDetail)).setText(
+                        mgr.isOpen() ? "Tap to query car Bluetooth" : "Reconnect car Bluetooth");
+                row.setOnClickListener(v -> {
+                    mgr.refreshPairedDevices();
+                    if (btWatcher != null) btWatcher.requestTopwayReconnect();
+                    notifier.show(Notifier.Kind.INFO, "Refreshing car Bluetooth");
+                });
+                list.addView(row);
+            }
+            // Exclusive priority toggle so phones don't fight over the head unit.
+            View prioRow = getLayoutInflater().inflate(R.layout.item_phone_row, list, false);
+            boolean excl = prefHelper.isBtPriorityExclusive();
+            ((TextView) prioRow.findViewById(R.id.tvPhoneRowName)).setText(
+                    excl ? "Priority lock: ON" : "Priority lock: OFF");
+            ((TextView) prioRow.findViewById(R.id.tvPhoneRowDetail)).setText(
+                    excl ? "Only your ★ priority phone connects" : "Tap to stop other phones taking over");
+            prioRow.setOnClickListener(v -> {
+                boolean next = !prefHelper.isBtPriorityExclusive();
+                prefHelper.setBtPriorityExclusive(next);
+                refreshOtherPhones();
+                if (next) {
+                    userManuallyChoseBt = false;
+                    priorityConnectAttempts = 0;
+                    maybeAutoConnectPriorityPhone();
+                }
+                notifier.show(Notifier.Kind.OK, next ? "Priority lock enabled" : "Priority lock off",
+                        next ? "Car will prefer your ★ priority phone" : "Any paired phone may connect");
             });
-            list.addView(row);
+            list.addView(prioRow);
         }
     }
 
@@ -851,10 +917,13 @@ public class MainActivity extends AppCompatActivity {
 
         if (tvFreq != null) {
             int savedTenKhz = prefHelper.getRadioFreqTenKhz();
-            if (topwayRadio != null && TopwayRadio.isValidFmTenKhz(topwayRadio.getLastFreq10kHz())) {
+            if (topwayRadio != null && topwayRadio.hasHardwareFreq()) {
                 savedTenKhz = topwayRadio.getLastFreq10kHz();
             }
             tvFreq.setText(TopwayRadio.formatTenKhzToMhz(savedTenKhz));
+        }
+        if (tvPreset != null && !isRadioPlaying && topwayRadio != null && !topwayRadio.getLastRds().isEmpty()) {
+            tvPreset.setText("Standby · " + topwayRadio.getLastRds());
         }
 
         btnSrcRadio.setOnClickListener(v -> {
@@ -1850,6 +1919,370 @@ public class MainActivity extends AppCompatActivity {
         return null;
     }
 
+    private void initAcHud() {
+        acHudOverlay = findViewById(R.id.acHudOverlay);
+        if (acHudOverlay == null || !TwCarData.isAvailable()) return;
+        acHudOverlay.setOnClickListener(v -> hideAcHud());
+        acBusListener = (id, arg1, arg2, obj) -> {
+            if (id != SantaFeAcDecoder.ID_CAN_AC) return;
+            final SantaFeAcDecoder.AcState state = SantaFeAcDecoder.decode(obj);
+            if (state == null) return;
+            runOnUiThread(() -> {
+                if (isFinishing() || !prefHelper.isAcHudEnabled()) return;
+                if (lastAcState != null && state.sameRaw(lastAcState)) return;
+                lastAcState = state;
+                showAcHud(state);
+            });
+        };
+        TwBus.getInstance().addListener(acBusListener);
+    }
+
+    private void showAcHud(SantaFeAcDecoder.AcState s) {
+        if (acHudOverlay == null || s == null) return;
+        boolean fahr = isTempFahrenheit();
+        TextView tvDriver = acHudOverlay.findViewById(R.id.tvAcDriverTemp);
+        TextView tvPass = acHudOverlay.findViewById(R.id.tvAcPassengerTemp);
+        TextView tvModes = acHudOverlay.findViewById(R.id.tvAcModes);
+        TextView tvAirflow = acHudOverlay.findViewById(R.id.tvAcAirflow);
+        View driverZone = acHudOverlay.findViewById(R.id.acHudDriverZone);
+        View passZone = acHudOverlay.findViewById(R.id.acHudPassengerZone);
+        View fanRow = acHudOverlay.findViewById(R.id.llAcFanBars);
+
+        if (s.powerOn) {
+            if (driverZone != null) driverZone.setVisibility(View.VISIBLE);
+            if (passZone != null) passZone.setVisibility(View.VISIBLE);
+            if (fanRow != null) fanRow.setVisibility(View.VISIBLE);
+            if (tvDriver != null) tvDriver.setText(s.formatDriverTemp(fahr));
+            if (tvPass != null) tvPass.setText(s.formatPassengerTemp(fahr));
+            List<String> badges = s.activeBadges();
+            StringBuilder modeStr = new StringBuilder();
+            for (int i = 0; i < badges.size(); i++) {
+                if (i > 0) modeStr.append(" · ");
+                modeStr.append(badges.get(i));
+            }
+            if (tvModes != null) tvModes.setText(modeStr.length() > 0 ? modeStr.toString() : "CLIMATE");
+            if (tvAirflow != null) {
+                tvAirflow.setText(s.formatAirflow() + " · Fan " + s.fanLevel + "/8");
+            }
+            int[] barIds = {
+                    R.id.acFanBar1, R.id.acFanBar2, R.id.acFanBar3, R.id.acFanBar4,
+                    R.id.acFanBar5, R.id.acFanBar6, R.id.acFanBar7, R.id.acFanBar8
+            };
+            int activeCol = color(R.color.ad_accent);
+            int inactiveCol = color(R.color.ad_separator);
+            float barRadius = dp(6);
+            for (int i = 0; i < barIds.length; i++) {
+                View bar = acHudOverlay.findViewById(barIds[i]);
+                if (bar != null) {
+                    android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
+                    gd.setCornerRadius(barRadius);
+                    gd.setColor(i < s.fanLevel ? activeCol : inactiveCol);
+                    bar.setBackground(gd);
+                }
+            }
+        } else {
+            if (driverZone != null) driverZone.setVisibility(View.GONE);
+            if (passZone != null) passZone.setVisibility(View.GONE);
+            if (fanRow != null) fanRow.setVisibility(View.GONE);
+            if (tvModes != null) tvModes.setText("CLIMATE OFF");
+            if (tvAirflow != null) tvAirflow.setText("A/C system turned off");
+        }
+
+        clockHandler.removeCallbacks(hideAcHudRunnable);
+        if (acHudOverlay.getVisibility() != View.VISIBLE) {
+            acHudOverlay.setAlpha(0f);
+            acHudOverlay.setTranslationY(dp(20));
+            acHudOverlay.setVisibility(View.VISIBLE);
+            acHudOverlay.animate().alpha(1f).translationY(0f).setDuration(160L).start();
+        }
+        clockHandler.postDelayed(hideAcHudRunnable, 3200L);
+    }
+
+    private void hideAcHud() {
+        clockHandler.removeCallbacks(hideAcHudRunnable);
+        if (acHudOverlay == null || acHudOverlay.getVisibility() != View.VISIBLE) return;
+        acHudOverlay.animate().alpha(0f).translationY(dp(12)).setDuration(180L)
+                .withEndAction(() -> {
+                    if (acHudOverlay != null) acHudOverlay.setVisibility(View.GONE);
+                }).start();
+    }
+
+    private void initTopwayBt() {
+        if (!TopwayBtManager.isAvailable()) return;
+        topwayBtListener = () -> {
+            if (isFinishing()) return;
+            refreshOtherPhones();
+            if (activeTopwayDialogList != null && deviceSelectorDialog != null && deviceSelectorDialog.isShowing()) {
+                renderTopwayDeviceList(activeTopwayDialogList);
+            }
+            if (activeScanList != null && addBtDeviceDialog != null && addBtDeviceDialog.isShowing()) {
+                renderTopwayScanList();
+            }
+            maybeAutoConnectPriorityPhone();
+        };
+        TopwayBtManager.getInstance().addListener(topwayBtListener);
+    }
+
+    private void maybeAutoConnectPriorityPhone() {
+        if (userManuallyChoseBt || !TopwayBtManager.isAvailable()) return;
+        TopwayBtManager mgr = TopwayBtManager.getInstance();
+        if (!mgr.isOpen() || mgr.isScanning()) return;
+
+        String prioMac = prefHelper.getSelectedDriverDevice();
+        TopwayBtManager.AutoConnectAction action = TopwayBtManager.decideAutoConnect(
+                prioMac,
+                prefHelper.isBtPriorityAutoConnect(),
+                prefHelper.isBtPriorityExclusive(),
+                mgr.isConnected(),
+                mgr.getConnectedMac(),
+                mgr.getPairedDevices()
+        );
+        if (action == TopwayBtManager.AutoConnectAction.ALREADY_CONNECTED) {
+            priorityConnectAttempts = 0;
+            clockHandler.removeCallbacks(priorityConnectRetry);
+            return;
+        }
+        if (action == TopwayBtManager.AutoConnectAction.NONE) return;
+        if (priorityConnectAttempts >= 3) return;
+        priorityConnectAttempts++;
+
+        if (action == TopwayBtManager.AutoConnectAction.SWITCH_TO_PRIORITY) {
+            mgr.switchToDevice(prioMac);
+        } else {
+            mgr.connectDevice(prioMac);
+        }
+        clockHandler.removeCallbacks(priorityConnectRetry);
+        clockHandler.postDelayed(priorityConnectRetry, 6000L);
+    }
+
+    private void showTopwayDeviceOptionsDialog(final TopwayBtManager.Device dev) {
+        if (isFinishing() || dev == null) return;
+        TopwayBtManager mgr = TopwayBtManager.getInstance();
+        boolean isConn = mgr.isConnected() && dev.mac.equals(TopwayBtManager.normalizeMac(mgr.getConnectedMac()));
+        boolean isPrio = dev.mac.equals(TopwayBtManager.normalizeMac(prefHelper.getSelectedDriverDevice()));
+
+        List<String> opts = new ArrayList<>();
+        opts.add(isConn ? "Disconnect" : "Connect now");
+        opts.add(isPrio ? "Clear auto-connect priority" : "Set as ★ priority auto-connect phone");
+        if (isConn) opts.add("Open CarPlay");
+        opts.add("Remove / unpair device");
+
+        new AlertDialog.Builder(this)
+                .setTitle(dev.name)
+                .setItems(opts.toArray(new String[0]), (d, which) -> {
+                    String picked = opts.get(which);
+                    if ("Connect now".equals(picked)) {
+                        userManuallyChoseBt = true;
+                        mgr.connectDevice(dev.mac);
+                        notifier.show(Notifier.Kind.INFO, "Connecting to " + dev.name);
+                        if (deviceSelectorDialog != null && deviceSelectorDialog.isShowing()) {
+                            deviceSelectorDialog.dismiss();
+                        }
+                    } else if ("Disconnect".equals(picked)) {
+                        userManuallyChoseBt = true;
+                        mgr.disconnect();
+                        notifier.show(Notifier.Kind.INFO, "Disconnected " + dev.name);
+                    } else if (picked.startsWith("Set as")) {
+                        prefHelper.setSelectedDriverDevice(dev.mac, dev.name);
+                        prefHelper.setBtPriorityAutoConnect(true);
+                        userManuallyChoseBt = false;
+                        priorityConnectAttempts = 0;
+                        if (btnSelectDriverPhone != null) btnSelectDriverPhone.setText(dev.name);
+                        refreshOtherPhones();
+                        if (!isConn) {
+                            if (mgr.isConnected()) mgr.switchToDevice(dev.mac);
+                            else mgr.connectDevice(dev.mac);
+                        }
+                        notifier.show(Notifier.Kind.OK, dev.name + " set as priority",
+                                "Car will auto-connect to this phone first");
+                    } else if (picked.startsWith("Clear")) {
+                        prefHelper.setSelectedDriverDevice("", "");
+                        if (btnSelectDriverPhone != null) btnSelectDriverPhone.setText("Not chosen");
+                        refreshOtherPhones();
+                        notifier.show(Notifier.Kind.INFO, "Priority phone cleared");
+                    } else if ("Open CarPlay".equals(picked)) {
+                        launchCarPlay();
+                    } else if (picked.startsWith("Remove")) {
+                        new AlertDialog.Builder(this)
+                                .setTitle("Remove " + dev.name + "?")
+                                .setMessage("Unpairs this phone from the car's Bluetooth module.")
+                                .setPositiveButton("Remove", (cd, cw) -> {
+                                    if (isPrio) prefHelper.setSelectedDriverDevice("", "");
+                                    mgr.removeDevice(dev.mac);
+                                    refreshOtherPhones();
+                                    notifier.show(Notifier.Kind.OK, "Removed " + dev.name);
+                                })
+                                .setNegativeButton("Cancel", null)
+                                .show();
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void showAddBluetoothDeviceDialog() {
+        if (isFinishing()) return;
+        TopwayBtManager mgr = TopwayBtManager.getInstance();
+        mgr.refreshPairedDevices();
+
+        int pad = dp(16);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(pad, pad, pad, pad / 2);
+
+        activeScanHeader = new TextView(this);
+        activeScanHeader.setTextSize(14);
+        activeScanHeader.setTextColor(color(R.color.ad_label_2));
+        root.addView(activeScanHeader);
+
+        activeScanList = new LinearLayout(this);
+        activeScanList.setOrientation(LinearLayout.VERTICAL);
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(240));
+        slp.topMargin = dp(12);
+        scroll.setLayoutParams(slp);
+        scroll.addView(activeScanList);
+        root.addView(scroll);
+
+        addBtDeviceDialog = new AlertDialog.Builder(this)
+                .setTitle("Add / Pair Bluetooth Phone")
+                .setView(root)
+                .setPositiveButton("Scan again", null)
+                .setNeutralButton("Open Car BT App", (d, w) -> openBluetoothManager())
+                .setNegativeButton("Close", null)
+                .create();
+
+        addBtDeviceDialog.setOnShowListener(d -> {
+            Button rescan = addBtDeviceDialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            if (rescan != null) {
+                rescan.setOnClickListener(v -> mgr.startScan());
+            }
+            mgr.startScan();
+            renderTopwayScanList();
+        });
+        addBtDeviceDialog.setOnDismissListener(d -> {
+            mgr.stopScan();
+            activeScanList = null;
+            activeScanHeader = null;
+            addBtDeviceDialog = null;
+        });
+        addBtDeviceDialog.show();
+    }
+
+    private void renderTopwayScanList() {
+        if (activeScanList == null) return;
+        TopwayBtManager mgr = TopwayBtManager.getInstance();
+        if (activeScanHeader != null) {
+            String btName = mgr.getLocalName().isEmpty() ? "Car Bluetooth" : mgr.getLocalName();
+            String pin = mgr.getLocalPin().isEmpty() ? "0000" : mgr.getLocalPin();
+            activeScanHeader.setText("Car Bluetooth: " + btName + "  ·  PIN: " + pin
+                    + (mgr.isScanning() ? "\nScanning for nearby phones…" : "\nTap a phone below to pair & connect, or pair from your phone's Bluetooth settings."));
+        }
+        activeScanList.removeAllViews();
+        List<TopwayBtManager.Device> found = mgr.getDiscoveredDevices();
+        if (found.isEmpty()) {
+            TextView tv = new TextView(this);
+            tv.setText(mgr.isScanning()
+                    ? "Looking for nearby phones… make sure Bluetooth settings is open on your phone."
+                    : "No nearby devices found yet. Tap Scan again, or connect to the car from your phone.");
+            tv.setTextColor(color(R.color.ad_label_3));
+            tv.setPadding(dp(8), dp(16), dp(8), dp(16));
+            activeScanList.addView(tv);
+            return;
+        }
+        for (TopwayBtManager.Device dev : found) {
+            View row = getLayoutInflater().inflate(R.layout.item_phone_row, activeScanList, false);
+            ((TextView) row.findViewById(R.id.tvPhoneRowName)).setText(dev.name);
+            ((TextView) row.findViewById(R.id.tvPhoneRowDetail)).setText("Tap to pair & connect · " + dev.mac);
+            row.setOnClickListener(v -> {
+                mgr.stopScan();
+                userManuallyChoseBt = true;
+                mgr.connectDevice(dev.mac);
+                notifier.show(Notifier.Kind.INFO, "Pairing with " + dev.name, "Confirm pairing on your phone if prompted");
+                if (addBtDeviceDialog != null && addBtDeviceDialog.isShowing()) {
+                    addBtDeviceDialog.dismiss();
+                }
+            });
+            activeScanList.addView(row);
+        }
+    }
+
+    private void renderTopwayDeviceList(LinearLayout container) {
+        if (container == null) return;
+        container.removeAllViews();
+        TopwayBtManager mgr = TopwayBtManager.getInstance();
+        String prioMac = TopwayBtManager.normalizeMac(prefHelper.getSelectedDriverDevice());
+        String activeMac = TopwayBtManager.normalizeMac(mgr.getConnectedMac());
+        List<TopwayBtManager.Device> paired = mgr.getPairedDevices();
+
+        if (paired.isEmpty()) {
+            TextView tvInfo = new TextView(this);
+            tvInfo.setText(mgr.isOpen()
+                    ? "No paired devices returned yet. Tap Add / Pair Device or Reconnect below."
+                    : "Car Bluetooth module status: " + mgr.getStatus());
+            tvInfo.setTextColor(color(R.color.ad_label_2));
+            tvInfo.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, getResources().getDimension(R.dimen.ad_text_label));
+            tvInfo.setPadding(16, 12, 16, 16);
+            tvInfo.setGravity(Gravity.CENTER);
+            container.addView(tvInfo);
+        } else {
+            LayoutInflater inflater = LayoutInflater.from(this);
+            for (TopwayBtManager.Device dev : paired) {
+                View card = inflater.inflate(R.layout.item_device_card, container, false);
+                TextView tvName = card.findViewById(R.id.tvDialogDeviceName);
+                TextView tvStatus = card.findViewById(R.id.tvDialogDeviceStatus);
+                TextView btnConnect = card.findViewById(R.id.btnConnectPill);
+                View ivConnected = card.findViewById(R.id.ivDialogConnected);
+                ImageView ivIcon = card.findViewById(R.id.ivDialogDeviceIcon);
+
+                boolean isConn = mgr.isConnected() && dev.mac.equals(activeMac);
+                boolean isPrio = !prioMac.isEmpty() && dev.mac.equals(prioMac);
+                tvName.setText((isPrio ? "★ " : "") + dev.name);
+                tvStatus.setTextColor(color(R.color.ad_label_2));
+                if (ivIcon != null && dev.name.toLowerCase(Locale.US).contains("iphone")) {
+                    ivIcon.setImageResource(R.drawable.ic_sym_phone_iphone);
+                }
+                if (isConn) {
+                    tvStatus.setText(isPrio ? "Connected · Priority phone" : "Connected");
+                    btnConnect.setText("Options");
+                    if (ivConnected != null) ivConnected.setVisibility(View.VISIBLE);
+                } else {
+                    tvStatus.setText(isPrio ? "Priority auto-connect" : "Paired · hold or tap for options");
+                    btnConnect.setText("Connect");
+                }
+                btnConnect.setOnClickListener(v -> {
+                    if (isConn) {
+                        showTopwayDeviceOptionsDialog(dev);
+                    } else {
+                        userManuallyChoseBt = true;
+                        mgr.connectDevice(dev.mac);
+                        notifier.show(Notifier.Kind.INFO, "Connecting to " + dev.name);
+                        if (deviceSelectorDialog != null) deviceSelectorDialog.dismiss();
+                    }
+                });
+                card.setOnClickListener(v -> showTopwayDeviceOptionsDialog(dev));
+                container.addView(card);
+            }
+        }
+
+        Button btnAdd = new Button(this);
+        btnAdd.setText("Add / Scan New Phone");
+        btnAdd.setAllCaps(false);
+        btnAdd.setTextColor(color(R.color.ad_on_accent));
+        btnAdd.setBackgroundColor(accent());
+        btnAdd.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, getResources().getDimension(R.dimen.ad_text_label));
+        btnAdd.setPadding(dp(20), dp(14), dp(20), dp(14));
+        btnAdd.setOnClickListener(v -> {
+            if (deviceSelectorDialog != null) deviceSelectorDialog.dismiss();
+            showAddBluetoothDeviceDialog();
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(8);
+        container.addView(btnAdd, lp);
+    }
+
     private void initTopwayRadio() {
         if (!TopwayRadio.isAvailable()) return;
         topwayRadio = new TopwayRadio(new TopwayRadio.Listener() {
@@ -1886,7 +2319,7 @@ public class MainActivity extends AppCompatActivity {
         int tenKhz = TopwayRadio.parseMhzToTenKhz(freqStr);
         if (tenKhz > 0) prefHelper.setRadioFreqTenKhz(tenKhz);
         if (topwayRadio != null && TopwayRadio.isAvailable()) {
-            topwayRadio.play(tenKhz > 0 ? tenKhz : prefHelper.getRadioFreqTenKhz());
+            topwayRadio.play(this, tenKhz > 0 ? tenKhz : prefHelper.getRadioFreqTenKhz());
             return;
         }
         try {
@@ -1931,7 +2364,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void sendRadioHardwarePauseBroadcasts() {
         if (topwayRadio != null && TopwayRadio.isAvailable()) {
-            topwayRadio.pause();
+            topwayRadio.pause(this);
             return;
         }
         try {
@@ -2779,10 +3212,12 @@ public class MainActivity extends AppCompatActivity {
 
     @SuppressLint("MissingPermission")
     private boolean isSavedPhoneConnected() {
-        String saved = prefHelper.getSelectedDriverDevice();
-        if (saved == null || saved.isEmpty() || btWatcher == null) return false;
+        String saved = TopwayBtManager.normalizeMac(prefHelper.getSelectedDriverDevice());
+        if (saved.isEmpty() || btWatcher == null) return false;
         BluetoothDevice dev = btWatcher.getConnectedDevice();
-        return dev != null && saved.equalsIgnoreCase(dev.getAddress());
+        if (dev != null && saved.equalsIgnoreCase(dev.getAddress())) return true;
+        String twMac = TopwayBtManager.normalizeMac(btWatcher.getTopwayConnectedAddress());
+        return !twMac.isEmpty() && saved.equals(twMac);
     }
 
     /** True while the CarPlay app has a phone linked (see {@link CarPlayLink}). */
@@ -3152,6 +3587,7 @@ public class MainActivity extends AppCompatActivity {
 
         deviceSelectorDialog.setOnDismissListener(dialog -> {
             cleanupDialogBtReceivers();
+            activeTopwayDialogList = null;
             if (isBtConnecting && btWatcher != null) {
                 btWatcher.cancelPendingConnection();
                 isBtConnecting = false;
@@ -3171,36 +3607,13 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        // Topway head units manage Bluetooth on the MCU via com.tw.bt rather than Android's BluetoothAdapter.
-        if (TwCarData.isAvailable() && deviceContainer != null) {
+        // Topway head units manage Bluetooth on the MCU via TWUtil(8) rather than Android's BluetoothAdapter.
+        if (TopwayBtManager.isAvailable() && deviceContainer != null) {
             cleanupDialogBtReceivers();
             if (layoutDeviceLoading != null) layoutDeviceLoading.setVisibility(View.GONE);
-            deviceContainer.removeAllViews();
-
-            TextView tvInfo = new TextView(this);
-            tvInfo.setText("This head unit manages Bluetooth on its car module (com.tw.bt).");
-            tvInfo.setTextColor(color(R.color.ad_label_2));
-            tvInfo.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, getResources().getDimension(R.dimen.ad_text_label));
-            tvInfo.setPadding(16, 12, 16, 16);
-            tvInfo.setGravity(Gravity.CENTER);
-            deviceContainer.addView(tvInfo);
-
-            Button btnReconnect = new Button(this);
-            btnReconnect.setText("Reconnect Last Paired Phone");
-            btnReconnect.setAllCaps(false);
-            btnReconnect.setTextColor(color(R.color.ad_on_accent));
-            btnReconnect.setBackgroundColor(accentColor);
-            btnReconnect.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, getResources().getDimension(R.dimen.ad_text_label));
-            btnReconnect.setPadding(dp(20), dp(14), dp(20), dp(14));
-            btnReconnect.setOnClickListener(v -> {
-                if (btWatcher != null) btWatcher.requestTopwayReconnect();
-                notifier.show(Notifier.Kind.INFO, "Reconnecting car Bluetooth", "Asked head unit Bluetooth to reconnect");
-                if (deviceSelectorDialog != null) deviceSelectorDialog.dismiss();
-            });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.bottomMargin = dp(8);
-            deviceContainer.addView(btnReconnect, lp);
+            activeTopwayDialogList = deviceContainer;
+            TopwayBtManager.getInstance().refreshPairedDevices();
+            renderTopwayDeviceList(deviceContainer);
             return;
         }
 
@@ -3670,6 +4083,7 @@ public class MainActivity extends AppCompatActivity {
             gpsManager.setUiVisible(true);
         }
         if (btWatcher != null) btWatcher.forceRefresh();
+        if (TopwayBtManager.isAvailable()) TopwayBtManager.getInstance().refreshPairedDevices();
         if (viewSetup != null) refreshMediaAccessRow();
         rescheduleClockTick();
         clockHandler.removeCallbacks(carPlayLinkPoll);
@@ -3701,6 +4115,17 @@ public class MainActivity extends AppCompatActivity {
         if (btWatcher != null) btWatcher.stop();
         if (thermometerWatcher != null) thermometerWatcher.stop();
         if (topwayRadio != null) topwayRadio.stop();
+        if (acBusListener != null) {
+            TwBus.getInstance().removeListener(acBusListener);
+            acBusListener = null;
+        }
+        if (topwayBtListener != null) {
+            TopwayBtManager.getInstance().removeListener(topwayBtListener);
+            topwayBtListener = null;
+        }
+        if (addBtDeviceDialog != null && addBtDeviceDialog.isShowing()) {
+            addBtDeviceDialog.dismiss();
+        }
         cleanupDialogBtReceivers();
         if (deviceSelectorDialog != null && deviceSelectorDialog.isShowing()) {
             deviceSelectorDialog.dismiss();

@@ -154,4 +154,7 @@
                 android:text="No phone" />
         </LinearLayout>
     </LinearLayout>
+
+    <!-- Floating Climate HUD (appears briefly on CANbus 0x0509 AC dial changes) -->
+    <include layout="@layout/overlay_ac_hud" />
 </FrameLayout>

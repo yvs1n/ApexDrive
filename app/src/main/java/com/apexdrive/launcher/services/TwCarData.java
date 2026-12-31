@@ -46,9 +46,9 @@ public final class TwCarData {
             // CANbus: raw, doors, radar, outside temp, AC/HVAC, car info (com.tw.carinfoservice + service)
             (short) 0x0501, (short) 0x0506, (short) 0x0507, (short) 0x0508,
             (short) 0x0509, (short) 0x050b, (short) 0x050c, (short) 0x050e,
-            // Extended CANbus & MCU source/BT events
+            // Extended CANbus & MCU source/audio-gate/BT events (29 IDs, matching com.tw.service)
             (short) 0x8506, (short) 0x8507, (short) 0x9e00, (short) 0x9e08,
-            (short) 0x9e1d, (short) 0x9f1c
+            (short) 0x9e11, (short) 0x9e1d, (short) 0x9f1c
     };
 
     /**

@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sleek ApexDrive AC Climate HUD overlay (driven by live Santa Fe CANbus 0x0509 frames). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/acHudOverlay"
+    android:layout_width="760dp"
+    android:layout_height="wrap_content"
+    android:layout_gravity="bottom|center_horizontal"
+    android:layout_marginStart="56dp"
+    android:layout_marginBottom="20dp"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingStart="28dp"
+    android:paddingTop="18dp"
+    android:paddingEnd="28dp"
+    android:paddingBottom="18dp"
+    android:elevation="12dp"
+    android:clickable="true"
+    android:focusable="true"
+    android:visibility="gone"
+    android:background="@drawable/ad_bg_glass_sheet">
+
+    <!-- Driver zone -->
+    <LinearLayout
+        android:id="@+id/acHudDriverZone"
+        android:layout_width="160dp"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:gravity="center_horizontal">
+
+        <TextView
+            style="@style/TextAppearance.ApexDrive.Caption"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/ad_label_3"
+            android:text="DRIVER" />
+
+        <TextView
+            android:id="@+id/tvAcDriverTemp"
+            style="@style/TextAppearance.ApexDrive.Title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:fontFamily="@font/atkinson_next_semibold"
+            android:textColor="@color/ad_label_1"
+            android:text="22.0°C" />
+    </LinearLayout>
+
+    <!-- Center status, airflow & 8-bar fan speed -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:orientation="vertical"
+        android:gravity="center_horizontal">
+
+        <TextView
+            android:id="@+id/tvAcModes"
+            style="@style/TextAppearance.ApexDrive.Label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/atkinson_next_semibold"
+            android:textColor="@color/ad_accent_text"
+            android:singleLine="true"
+            android:ellipsize="end"
+            android:text="A/C · DUAL" />
+
+        <TextView
+            android:id="@+id/tvAcAirflow"
+            style="@style/TextAppearance.ApexDrive.Caption"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textColor="@color/ad_label_2"
+            android:singleLine="true"
+            android:text="Face · Fan 1" />
+
+        <LinearLayout
+            android:id="@+id/llAcFanBars"
+            android:layout_width="match_parent"
+            android:layout_height="12dp"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <View android:id="@+id/acFanBar1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+            <View android:id="@+id/acFanBar2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="6dp" />
+            <View android:id="@+id/acFanBar3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="6dp" />
+            <View android:id="@+id/acFanBar4" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="6dp" />
+            <View android:id="@+id/acFanBar5" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="6dp" />
+            <View android:id="@+id/acFanBar6" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="6dp" />
+            <View android:id="@+id/acFanBar7" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="6dp" />
+            <View android:id="@+id/acFanBar8" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="6dp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Passenger zone -->
+    <LinearLayout
+        android:id="@+id/acHudPassengerZone"
+        android:layout_width="160dp"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:gravity="center_horizontal">
+
+        <TextView
+            style="@style/TextAppearance.ApexDrive.Caption"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/ad_label_3"
+            android:text="PASSENGER" />
+
+        <TextView
+            android:id="@+id/tvAcPassengerTemp"
+            style="@style/TextAppearance.ApexDrive.Title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:fontFamily="@font/atkinson_next_semibold"
+            android:textColor="@color/ad_label_1"
+            android:text="22.0°C" />
+    </LinearLayout>
+</LinearLayout>
