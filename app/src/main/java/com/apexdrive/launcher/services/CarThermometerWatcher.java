@@ -28,7 +28,12 @@ import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 
 /**
@@ -100,6 +105,11 @@ public class CarThermometerWatcher implements SensorEventListener {
     private Uri foundTable;
     private String foundKey;
     private final ArrayDeque<String> history = new ArrayDeque<>();
+    // Background worker for Settings.System/Global scans and SystemProperties checks (never on UI thread).
+    private ExecutorService vehicleScanExecutor;
+    // Incremented on every live CAN/TwBus broadcast so an older in-flight scan result is discarded.
+    private final AtomicInteger vehicleBroadcastGen = new AtomicInteger(0);
+    private volatile boolean vehicleScanInFlight = false;
 
     private String weatherCity = "";
     // Weather scheduling. Times are SystemClock.elapsedRealtime(); 0 means "never".
@@ -248,6 +258,7 @@ public class CarThermometerWatcher implements SensorEventListener {
                 if (stopped || id != (TwCarData.ID_OUTSIDE_TEMP & 0xFFFF)) return;
                 final float c = TwCarData.parseOutsideTempCelsius(obj);
                 if (Float.isNaN(c)) return;
+                vehicleBroadcastGen.incrementAndGet();
                 pollHandler.post(() -> {
                     if (stopped) return;
                     lastBroadcastAt = SystemClock.elapsedRealtime();
@@ -260,8 +271,7 @@ public class CarThermometerWatcher implements SensorEventListener {
             TwBus.getInstance().addListener(twTempListener);
         }
 
-        pollCanSettings();
-        checkSystemProperties();
+        scheduleVehicleScan();
         startPeriodicPoll();
 
         // Immediate automatic location-based weather sync on ignition / boot
@@ -451,6 +461,7 @@ public class CarThermometerWatcher implements SensorEventListener {
      * ignored. Values are taken as degrees Celsius. [verify in car] key names and unit.
      */
     private void parseCanbusTempIntent(Intent intent) {
+        vehicleBroadcastGen.incrementAndGet();
         lastBroadcastAt = SystemClock.elapsedRealtime();
         try {
             Bundle extras = intent.getExtras();
@@ -475,16 +486,101 @@ public class CarThermometerWatcher implements SensorEventListener {
         return key != null && OUTSIDE_TEMP_KEY.matcher(key).matches() && !NOT_OUTSIDE_KEY.matcher(key).matches();
     }
 
-    private void pollCanSettings() {
-        if (foundTable != null && foundKey != null && readSettingsKey(foundTable, foundKey)) return;
-        long now = SystemClock.elapsedRealtime();
-        if (lastSettingsScanAt == 0 || now - lastSettingsScanAt >= SETTINGS_SCAN_MS) {
-            lastSettingsScanAt = now;
-            if (scanSettingsTable(Settings.System.CONTENT_URI)) return;
-            if (scanSettingsTable(Settings.Global.CONTENT_URI)) return;
+    /** Pure decision helper: only apply a background scan result if no newer live broadcast arrived. */
+    static boolean shouldApplyVehicleScan(boolean stopped, int scanGen, int currentGen, boolean hasValidValue) {
+        return !stopped && hasValidValue && scanGen == currentGen;
+    }
+
+    private static final class VehicleScanResult {
+        final int gen;
+        final Uri foundTable;
+        final String foundKey;
+        final boolean clearCachedKey;
+        final long scannedAt;
+        final float valueC;
+        final List<String> notes;
+
+        VehicleScanResult(int gen, Uri foundTable, String foundKey, boolean clearCachedKey,
+                          long scannedAt, float valueC, List<String> notes) {
+            this.gen = gen;
+            this.foundTable = foundTable;
+            this.foundKey = foundKey;
+            this.clearCachedKey = clearCachedKey;
+            this.scannedAt = scannedAt;
+            this.valueC = valueC;
+            this.notes = notes;
         }
+    }
+
+    private void scheduleVehicleScan() {
+        if (stopped || vehicleScanInFlight) return;
+        if (vehicleScanExecutor == null || vehicleScanExecutor.isShutdown()) {
+            vehicleScanExecutor = Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "ApexTempScan");
+                t.setPriority(Thread.MIN_PRIORITY);
+                return t;
+            });
+        }
+        final int genAtStart = vehicleBroadcastGen.get();
+        final Uri cachedTable = this.foundTable;
+        final String cachedKey = this.foundKey;
+        final long prevScanAt = this.lastSettingsScanAt;
+        final Context appCtx = context.getApplicationContext() != null ? context.getApplicationContext() : context;
+        vehicleScanInFlight = true;
         try {
-            // [verify in car] vendor Settings.System keys; unknown on most units.
+            vehicleScanExecutor.execute(() -> {
+                VehicleScanResult res = runVehicleScan(appCtx, genAtStart, cachedTable, cachedKey, prevScanAt);
+                if (stopped) {
+                    vehicleScanInFlight = false;
+                    return;
+                }
+                pollHandler.post(() -> applyVehicleScanResult(res));
+            });
+        } catch (Exception ignored) {
+            vehicleScanInFlight = false;
+        }
+    }
+
+    private VehicleScanResult runVehicleScan(Context appCtx, int genAtStart,
+                                             Uri cachedTable, String cachedKey, long prevScanAt) {
+        List<String> notes = new ArrayList<>();
+        boolean clearCached = false;
+        Uri newTable = cachedTable;
+        String newKey = cachedKey;
+        long scannedAt = prevScanAt;
+        float val = Float.NaN;
+
+        if (cachedTable != null && cachedKey != null) {
+            val = readSettingsKey(appCtx, cachedTable, cachedKey);
+            if (!Float.isNaN(val)) {
+                return new VehicleScanResult(genAtStart, cachedTable, cachedKey, false, scannedAt, val, notes);
+            }
+            // Cached key stopped providing a plausible reading: clear it and re-discover.
+            clearCached = true;
+            newTable = null;
+            newKey = null;
+            notes.add("settings cache invalidated: " + cachedTable.getLastPathSegment() + "/" + cachedKey);
+        }
+
+        long now = SystemClock.elapsedRealtime();
+        if (prevScanAt == 0 || clearCached || now - prevScanAt >= SETTINGS_SCAN_MS) {
+            scannedAt = now;
+            Uri[] tables = {Settings.System.CONTENT_URI, Settings.Global.CONTENT_URI};
+            for (Uri table : tables) {
+                if (stopped || Thread.currentThread().isInterrupted() || genAtStart != vehicleBroadcastGen.get()) {
+                    return new VehicleScanResult(genAtStart, newTable, newKey, clearCached, scannedAt, Float.NaN, notes);
+                }
+                VehicleScanResult found = scanSettingsTable(appCtx, table, genAtStart, scannedAt, notes);
+                if (found != null) return found;
+            }
+        }
+
+        if (stopped || Thread.currentThread().isInterrupted() || genAtStart != vehicleBroadcastGen.get()) {
+            return new VehicleScanResult(genAtStart, newTable, newKey, clearCached, scannedAt, Float.NaN, notes);
+        }
+
+        // Fallback: known vendor Settings.System keys.
+        try {
             String[] settingKeys = {
                     "can_temperature",
                     "out_temperature",
@@ -494,61 +590,92 @@ public class CarThermometerWatcher implements SensorEventListener {
                     "mcu_out_temp"
             };
             for (String key : settingKeys) {
-                String val = Settings.System.getString(context.getContentResolver(), key);
-                if (val != null && !val.trim().isEmpty()) {
-                    parseAndSetTemp(val);
-                    return;
+                String raw = Settings.System.getString(appCtx.getContentResolver(), key);
+                float parsed = parseTempString(raw);
+                if (!Float.isNaN(parsed)) {
+                    return new VehicleScanResult(genAtStart, Settings.System.CONTENT_URI, key, false, scannedAt, parsed, notes);
                 }
             }
         } catch (Exception ignored) {}
+
+        float propVal = checkSystemProperties();
+        if (!Float.isNaN(propVal)) {
+            return new VehicleScanResult(genAtStart, newTable, newKey, clearCached, scannedAt, propVal, notes);
+        }
+        return new VehicleScanResult(genAtStart, newTable, newKey, clearCached, scannedAt, Float.NaN, notes);
+    }
+
+    private void applyVehicleScanResult(VehicleScanResult res) {
+        vehicleScanInFlight = false;
+        if (stopped || res == null) return;
+        for (String line : res.notes) note(line);
+        if (res.gen != vehicleBroadcastGen.get()) {
+            // A live CAN/TwBus broadcast arrived mid-scan and wins.
+            return;
+        }
+        if (res.scannedAt > lastSettingsScanAt) {
+            lastSettingsScanAt = res.scannedAt;
+        }
+        if (res.clearCachedKey) {
+            foundTable = null;
+            foundKey = null;
+        }
+        if (shouldApplyVehicleScan(stopped, res.gen, vehicleBroadcastGen.get(), !Float.isNaN(res.valueC))) {
+            if (res.foundTable != null && res.foundKey != null) {
+                foundTable = res.foundTable;
+                foundKey = res.foundKey;
+            }
+            acceptVehicleValue(res.valueC);
+        }
     }
 
     /** Searches a whole Settings table for an outside-temperature key with a plausible value. */
-    private boolean scanSettingsTable(Uri table) {
+    private VehicleScanResult scanSettingsTable(Context appCtx, Uri table, int genAtStart,
+                                                long scannedAt, List<String> notes) {
         Cursor c = null;
         try {
-            c = context.getContentResolver().query(table, new String[]{"name", "value"}, null, null, null);
-            if (c == null) return false;
+            c = appCtx.getContentResolver().query(table, new String[]{"name", "value"}, null, null, null);
+            if (c == null) return null;
             while (c.moveToNext()) {
+                if (stopped || Thread.currentThread().isInterrupted() || genAtStart != vehicleBroadcastGen.get()) {
+                    return null;
+                }
                 String name = c.getString(0);
                 if (!isOutsideTempKey(name)) continue;
                 String value = c.getString(1);
-                note("settings " + table.getLastPathSegment() + "/" + name + "=" + value);
-                if (isPlausibleValue(value)) {
-                    foundTable = table;
-                    foundKey = name;
-                    parseAndSetTemp(value);
-                    return true;
+                notes.add("settings " + table.getLastPathSegment() + "/" + name + "=" + value);
+                float parsed = parseTempString(value);
+                if (!Float.isNaN(parsed)) {
+                    return new VehicleScanResult(genAtStart, table, name, false, scannedAt, parsed, notes);
                 }
             }
         } catch (Exception e) {
-            note("settings " + table.getLastPathSegment() + " not readable: " + e.getClass().getSimpleName());
+            notes.add("settings " + table.getLastPathSegment() + " not readable: " + e.getClass().getSimpleName());
         } finally {
             if (c != null) c.close();
         }
-        return false;
+        return null;
     }
 
-    private boolean readSettingsKey(Uri table, String key) {
+    private static float readSettingsKey(Context appCtx, Uri table, String key) {
         try {
             String value = Settings.System.CONTENT_URI.equals(table)
-                    ? Settings.System.getString(context.getContentResolver(), key)
-                    : Settings.Global.getString(context.getContentResolver(), key);
-            if (isPlausibleValue(value)) {
-                parseAndSetTemp(value);
-                return true;
-            }
+                    ? Settings.System.getString(appCtx.getContentResolver(), key)
+                    : Settings.Global.getString(appCtx.getContentResolver(), key);
+            return parseTempString(value);
         } catch (Exception ignored) {}
-        return false;
+        return Float.NaN;
     }
 
-    private static boolean isPlausibleValue(String value) {
-        if (value == null) return false;
+    private static float parseTempString(String value) {
+        if (value == null) return Float.NaN;
         try {
             String cleaned = value.replaceAll("[^0-9.-]", "");
-            return !cleaned.isEmpty() && UnitMath.isPlausibleOutsideCelsius(Float.parseFloat(cleaned));
+            if (cleaned.isEmpty()) return Float.NaN;
+            float parsed = Float.parseFloat(cleaned);
+            return UnitMath.isPlausibleOutsideCelsius(parsed) ? parsed : Float.NaN;
         } catch (NumberFormatException e) {
-            return false;
+            return Float.NaN;
         }
     }
 
@@ -570,16 +697,16 @@ public class CarThermometerWatcher implements SensorEventListener {
         return sb.toString();
     }
 
-    private static java.lang.reflect.Method sysPropGet;
-    private static boolean sysPropUnavailable;
+    private static volatile java.lang.reflect.Method sysPropGet;
+    private static volatile boolean sysPropUnavailable;
 
     /**
      * Reads vendor system properties in-process (no "getprop" process is spawned, P-48).
      * android.os.SystemProperties is a hidden API; on failure this stays silent and the
      * properties are simply not used. [verify in car] which property the unit sets.
      */
-    private void checkSystemProperties() {
-        if (sysPropUnavailable) return;
+    private static float checkSystemProperties() {
+        if (sysPropUnavailable) return Float.NaN;
         String[] props = {
                 "persist.sys.can.temp",
                 "sys.car.temp",
@@ -594,14 +721,15 @@ public class CarThermometerWatcher implements SensorEventListener {
             }
             for (String prop : props) {
                 String val = (String) sysPropGet.invoke(null, prop);
-                if (val != null && !val.trim().isEmpty()) {
-                    parseAndSetTemp(val.trim());
-                    return;
+                float parsed = parseTempString(val);
+                if (!Float.isNaN(parsed)) {
+                    return parsed;
                 }
             }
         } catch (Throwable t) {
             sysPropUnavailable = true;
         }
+        return Float.NaN;
     }
 
     /**
@@ -630,8 +758,7 @@ public class CarThermometerWatcher implements SensorEventListener {
                 // Polling is only a fallback: once the unit broadcasts, rely on that.
                 long sinceBroadcast = SystemClock.elapsedRealtime() - lastBroadcastAt;
                 if (lastBroadcastAt == 0 || sinceBroadcast > VEHICLE_MAX_AGE_MS) {
-                    pollCanSettings();
-                    checkSystemProperties();
+                    scheduleVehicleScan();
                 }
                 publish(); // lets a reading that has become stale drop out
                 refreshWeatherIfDue();
@@ -706,8 +833,13 @@ public class CarThermometerWatcher implements SensorEventListener {
 
     public void stop() {
         stopped = true;
+        vehicleScanInFlight = false;
         weatherFetching = false; // a pending result is discarded with the handler queue
         pollHandler.removeCallbacksAndMessages(null);
+        if (vehicleScanExecutor != null) {
+            vehicleScanExecutor.shutdownNow();
+            vehicleScanExecutor = null;
+        }
         if (sensorManager != null && tempSensor != null) {
             sensorManager.unregisterListener(this);
         }

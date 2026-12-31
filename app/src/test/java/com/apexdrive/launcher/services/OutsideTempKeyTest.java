@@ -22,4 +22,12 @@ public class OutsideTempKeyTest {
                 "out_temp_show", null};
         for (String n : names) assertFalse(String.valueOf(n), CarThermometerWatcher.isOutsideTempKey(n));
     }
+
+    @Test
+    public void vehicleScanGuardRejectsStaleAndStoppedResults() {
+        assertTrue(CarThermometerWatcher.shouldApplyVehicleScan(false, 2, 2, true));
+        assertFalse(CarThermometerWatcher.shouldApplyVehicleScan(false, 1, 2, true)); // broadcast won mid-scan
+        assertFalse(CarThermometerWatcher.shouldApplyVehicleScan(true, 2, 2, true));  // watcher stopped
+        assertFalse(CarThermometerWatcher.shouldApplyVehicleScan(false, 2, 2, false)); // no valid reading
+    }
 }
