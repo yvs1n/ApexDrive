@@ -4312,6 +4312,24 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (appsAdapter != null && (level >= TRIM_MEMORY_UI_HIDDEN
+                || level == TRIM_MEMORY_RUNNING_LOW
+                || level == TRIM_MEMORY_RUNNING_CRITICAL)) {
+            appsAdapter.clearIconCache();
+        }
+    }
+
+    @Override
+    public void onLowMemory() {
+        super.onLowMemory();
+        if (appsAdapter != null) {
+            appsAdapter.clearIconCache();
+        }
+    }
+
+    @Override
     protected void onDestroy() {
         super.onDestroy();
         clockHandler.removeCallbacksAndMessages(null);
