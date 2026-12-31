@@ -87,4 +87,14 @@ public class SantaFeAcDecoderTest {
         assertNull(SantaFeAcDecoder.decode(null));
         assertNull(SantaFeAcDecoder.decode(new byte[]{0x01, 0x02}));
     }
+
+    @Test
+    public void activeBadgesCharacterizesOnEmptyAndOffStates() {
+        SantaFeAcDecoder.AcState on = SantaFeAcDecoder.decode(new byte[]{(byte) 0xc4, 0x51, 0x11, 0x11, 0x00, 0x00});
+        assertEquals(java.util.Arrays.asList("A/C", "DUAL"), on.activeBadges());
+        SantaFeAcDecoder.AcState bare = SantaFeAcDecoder.decode(new byte[]{(byte) 0x80, 0x51, 0x11, 0x11, 0x00, 0x00});
+        assertTrue(bare.activeBadges().isEmpty());
+        SantaFeAcDecoder.AcState off = SantaFeAcDecoder.decode(new byte[]{0x04, 0x50, 0x00, 0x00, 0x00, 0x00});
+        assertEquals(java.util.Collections.singletonList("OFF"), off.activeBadges());
+    }
 }

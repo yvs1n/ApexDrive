@@ -757,7 +757,7 @@ public class CarThermometerWatcher implements SensorEventListener {
         return Float.NaN;
     }
 
-    private static float parseTempString(String value) {
+    static float parseTempString(String value) {
         if (value == null) return Float.NaN;
         try {
             String cleaned = value.replaceAll("[^0-9.-]", "");

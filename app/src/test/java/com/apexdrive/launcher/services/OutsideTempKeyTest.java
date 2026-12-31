@@ -30,4 +30,13 @@ public class OutsideTempKeyTest {
         assertFalse(CarThermometerWatcher.shouldApplyVehicleScan(true, 2, 2, true));  // watcher stopped
         assertFalse(CarThermometerWatcher.shouldApplyVehicleScan(false, 2, 2, false)); // no valid reading
     }
+
+    @Test
+    public void parseTempStringCharacterizesValidInvalidAndOutOfRangeValues() {
+        org.junit.Assert.assertEquals(22.5f, CarThermometerWatcher.parseTempString("22.5 °C"), 0.001f);
+        org.junit.Assert.assertEquals(-5.0f, CarThermometerWatcher.parseTempString("-5C"), 0.001f);
+        assertTrue(Float.isNaN(CarThermometerWatcher.parseTempString(null)));
+        assertTrue(Float.isNaN(CarThermometerWatcher.parseTempString("abc")));
+        assertTrue(Float.isNaN(CarThermometerWatcher.parseTempString("95")));
+    }
 }
