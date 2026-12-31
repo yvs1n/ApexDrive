@@ -15,11 +15,6 @@
     <string name="bt_connected_profile">Handsfree + A2DP Audio Connected</string>
     <string name="bt_disconnected_profile">No Device Connected</string>
 
-    <string name="telemetry_header">VEHICLE TELEMETRY</string>
-    <string name="default_speed">0</string>
-    <string name="unit_kmh">KM/H</string>
-    <string name="unit_mph">MPH</string>
-
     <string name="media_now_playing">NOW PLAYING</string>
     <string name="media_placeholder_song">No Media Playing</string>
     <string name="media_placeholder_artist">Play audio from Spotify, Radio, or CarPlay</string>
