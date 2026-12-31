@@ -67,10 +67,7 @@ public final class TopwayBtManager {
     private HandlerThread thread;
     private Handler handler;
     private volatile Object tw;
-    private volatile Object mWrite1;
-    private volatile Object mWrite2;
-    private volatile Object mWrite4;
-    private volatile Object mWrite5;
+    private final Object[] cachedWrites = new Object[6];
     private static final Object MISSING_METHOD = new Object();
     private volatile boolean started;
     private volatile boolean openOk;
@@ -452,30 +449,19 @@ public final class TopwayBtManager {
     private Method cachedWriteMethod(int arity) {
         Object inst = tw;
         if (inst == null) return null;
-        Object cached = arity == 1 ? mWrite1 : arity == 2 ? mWrite2 : arity == 4 ? mWrite4 : mWrite5;
-        if (cached != null) return cached == MISSING_METHOD ? null : (Method) cached;
-        try {
-            Method m;
-            if (arity == 1) {
-                m = inst.getClass().getMethod("write", int.class);
-            } else if (arity == 2) {
-                m = inst.getClass().getMethod("write", int.class, int.class);
-            } else if (arity == 4) {
-                m = inst.getClass().getMethod("write", int.class, int.class, int.class, Object.class);
-            } else {
-                m = inst.getClass().getMethod("write", int.class, int.class, int.class, Object.class, Object.class);
+        synchronized (cachedWrites) {
+            Object cached = cachedWrites[arity];
+            if (cached != null) return cached == MISSING_METHOD ? null : (Method) cached;
+            try {
+                Class<?>[] params = new Class<?>[arity];
+                for (int i = 0; i < arity; i++) params[i] = (i >= 3) ? Object.class : int.class;
+                Method m = inst.getClass().getMethod("write", params);
+                cachedWrites[arity] = m;
+                return m;
+            } catch (Throwable t) {
+                cachedWrites[arity] = MISSING_METHOD;
+                return null;
             }
-            if (arity == 1) mWrite1 = m;
-            else if (arity == 2) mWrite2 = m;
-            else if (arity == 4) mWrite4 = m;
-            else mWrite5 = m;
-            return m;
-        } catch (Throwable t) {
-            if (arity == 1) mWrite1 = MISSING_METHOD;
-            else if (arity == 2) mWrite2 = MISSING_METHOD;
-            else if (arity == 4) mWrite4 = MISSING_METHOD;
-            else mWrite5 = MISSING_METHOD;
-            return null;
         }
     }
 

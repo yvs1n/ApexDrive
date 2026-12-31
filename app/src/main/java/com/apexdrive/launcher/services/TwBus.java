@@ -41,9 +41,7 @@ public final class TwBus {
     private HandlerThread thread;
     private Handler handler;
     private volatile Object tw;
-    private volatile Object mWrite2;
-    private volatile Object mWrite3;
-    private volatile Object mWrite4;
+    private final Object[] cachedWrites = new Object[5];
     private static final Object MISSING_METHOD = new Object();
     private volatile boolean started;
     private volatile boolean openOk;
@@ -160,23 +158,19 @@ public final class TwBus {
     private Method cachedWriteMethod(int arity) {
         Object inst = tw;
         if (inst == null) return null;
-        Object cached = arity == 2 ? mWrite2 : (arity == 3 ? mWrite3 : mWrite4);
-        if (cached != null) return cached == MISSING_METHOD ? null : (Method) cached;
-        try {
-            Method m = arity == 2
-                    ? inst.getClass().getMethod("write", int.class, int.class)
-                    : arity == 3
-                    ? inst.getClass().getMethod("write", int.class, int.class, int.class)
-                    : inst.getClass().getMethod("write", int.class, int.class, int.class, Object.class);
-            if (arity == 2) mWrite2 = m;
-            else if (arity == 3) mWrite3 = m;
-            else mWrite4 = m;
-            return m;
-        } catch (Throwable t) {
-            if (arity == 2) mWrite2 = MISSING_METHOD;
-            else if (arity == 3) mWrite3 = MISSING_METHOD;
-            else mWrite4 = MISSING_METHOD;
-            return null;
+        synchronized (cachedWrites) {
+            Object cached = cachedWrites[arity];
+            if (cached != null) return cached == MISSING_METHOD ? null : (Method) cached;
+            try {
+                Class<?>[] params = new Class<?>[arity];
+                for (int i = 0; i < arity; i++) params[i] = (i == 3) ? Object.class : int.class;
+                Method m = inst.getClass().getMethod("write", params);
+                cachedWrites[arity] = m;
+                return m;
+            } catch (Throwable t) {
+                cachedWrites[arity] = MISSING_METHOD;
+                return null;
+            }
         }
     }
 
