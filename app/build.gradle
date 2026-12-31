@@ -13,6 +13,8 @@ android {
         // CI passes VERSION_CODE (the run number) so every build is newer than the last.
         versionCode Integer.parseInt(System.getenv("VERSION_CODE") ?: "1")
         versionName "1.0.0"
+        // App ships English-only strings (values/ and values-night/); drop 80+ unused AppCompat locales.
+        resConfigs "en"
     }
 
     // Stable signing key from environment variables (CI secrets). Without them the

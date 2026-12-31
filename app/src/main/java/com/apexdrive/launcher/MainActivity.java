@@ -3126,11 +3126,27 @@ public class MainActivity extends AppCompatActivity {
         // Apps (heavy icon/package scan) and Settings (151 views) inflate on first visit.
         final int[] order = {SCREEN_CARPLAY, SCREEN_AUDIO, SCREEN_MAPS};
         final int[] next = {0};
+        final boolean[] emojiInitDone = {false};
         getWindow().getDecorView().post(() -> Looper.myQueue().addIdleHandler(() -> {
             if (isFinishing()) return false;
+            if (!emojiInitDone[0]) {
+                emojiInitDone[0] = true;
+                initEmojiCompatDeferred();
+                return true;
+            }
             screen(order[next[0]++]);
             return next[0] < order.length;
         }));
+    }
+
+    /** Runs androidx.emoji2.text.EmojiCompatInitializer after first frame (removed from InitializationProvider). */
+    private void initEmojiCompatDeferred() {
+        try {
+            Class<?> appInitCls = Class.forName("androidx.startup.AppInitializer");
+            Class<?> emojiInitCls = Class.forName("androidx.emoji2.text.EmojiCompatInitializer");
+            Object appInit = appInitCls.getMethod("getInstance", Context.class).invoke(null, getApplicationContext());
+            appInitCls.getMethod("initializeComponent", Class.class).invoke(appInit, emojiInitCls);
+        } catch (Throwable ignored) {}
     }
 
     private int tabIndexFor(View railBtn) {
