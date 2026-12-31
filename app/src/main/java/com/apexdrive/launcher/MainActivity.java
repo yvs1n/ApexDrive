@@ -4030,6 +4030,10 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private final MediaStateHolder.Listener mediaStateListener = this::applyMediaSnapshot;
+    private android.graphics.Bitmap lastDashArtBmp;
+    private android.graphics.Bitmap lastAudioArtBmp;
+    private boolean dashArtAppliedOnce = false;
+    private boolean audioArtAppliedOnce = false;
 
     private void applyMediaSnapshot(MediaStateHolder.Snapshot s) {
         if (s == null) return;
@@ -4048,18 +4052,32 @@ public class MainActivity extends AppCompatActivity {
 
         String sourceName = s.sourcePackage != null ? appLabel(s.sourcePackage) : "";
         if (viewDash != null) {
-            ImageView art = viewDash.findViewById(R.id.ivAlbumArt);
-            View placeholder = viewDash.findViewById(R.id.ivAlbumArtPlaceholder);
-            if (art != null) art.setImageBitmap(s.art);
-            if (placeholder != null) placeholder.setVisibility(s.art != null ? View.GONE : View.VISIBLE);
+            if (!dashArtAppliedOnce || s.art != lastDashArtBmp) {
+                dashArtAppliedOnce = true;
+                lastDashArtBmp = s.art;
+                ImageView art = viewDash.findViewById(R.id.ivAlbumArt);
+                View placeholder = viewDash.findViewById(R.id.ivAlbumArtPlaceholder);
+                if (art != null) art.setImageBitmap(s.art);
+                if (placeholder != null) {
+                    int vis = s.art != null ? View.GONE : View.VISIBLE;
+                    if (placeholder.getVisibility() != vis) placeholder.setVisibility(vis);
+                }
+            }
             TextView source = viewDash.findViewById(R.id.tvTrackSource);
             if (source != null) source.setText(s.hasTrack() ? sourceName : "");
         }
         if (viewAudio != null) {
-            ImageView art = viewAudio.findViewById(R.id.ivAudioAlbumArt);
-            View placeholder = viewAudio.findViewById(R.id.ivAudioAlbumArtPlaceholder);
-            if (art != null) art.setImageBitmap(s.art);
-            if (placeholder != null) placeholder.setVisibility(s.art != null ? View.GONE : View.VISIBLE);
+            if (!audioArtAppliedOnce || s.art != lastAudioArtBmp) {
+                audioArtAppliedOnce = true;
+                lastAudioArtBmp = s.art;
+                ImageView art = viewAudio.findViewById(R.id.ivAudioAlbumArt);
+                View placeholder = viewAudio.findViewById(R.id.ivAudioAlbumArtPlaceholder);
+                if (art != null) art.setImageBitmap(s.art);
+                if (placeholder != null) {
+                    int vis = s.art != null ? View.GONE : View.VISIBLE;
+                    if (placeholder.getVisibility() != vis) placeholder.setVisibility(vis);
+                }
+            }
             TextView activeSource = viewAudio.findViewById(R.id.tvAudioActiveSource);
             if (activeSource != null && !isRadioPlaying) {
                 activeSource.setText(!sourceName.isEmpty() ? sourceName : "No source");

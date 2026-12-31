@@ -8,3 +8,8 @@
 -keep class androidx.emoji2.text.EmojiCompatInitializer {
     public <init>();
 }
+
+# Strip debug-only logging from release builds (keeps Log.i, Log.w, Log.e).
+-assumenosideeffects class android.util.Log {
+    public static int d(...);
+}
