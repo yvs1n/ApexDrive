@@ -83,6 +83,22 @@ final class BtHiddenApi {
         }
     }
 
+    /** Hidden BluetoothDevice.removeBond(); true only if the call returned true. */
+    static boolean deviceRemoveBond(BluetoothDevice device) {
+        if (device == null) return false;
+        Method m = lookup("device.removeBond", BluetoothDevice.class, "removeBond");
+        if (m == null) return false;
+        try {
+            Object r = m.invoke(device);
+            boolean ok = !(r instanceof Boolean) || (Boolean) r;
+            record("device.removeBond", ok ? "invoked" : "returned false");
+            return ok;
+        } catch (Throwable t) {
+            record("device.removeBond", "invoke failed: " + t.getClass().getSimpleName());
+            return false;
+        }
+    }
+
     /** Hidden BluetoothAdapter.getConnectionState(); STATE_DISCONNECTED when unavailable. */
     static int adapterConnectionState(BluetoothAdapter adapter) {
         if (adapter == null) return BluetoothProfile.STATE_DISCONNECTED;

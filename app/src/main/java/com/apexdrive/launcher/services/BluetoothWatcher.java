@@ -799,6 +799,22 @@ public class BluetoothWatcher {
         }
     }
 
+    public boolean unpairDevice(BluetoothDevice target) {
+        if (target == null) return false;
+        String addr = target.getAddress();
+        boolean ok = BtHiddenApi.deviceRemoveBond(target);
+        if (addr != null) {
+            bondedNameCache.remove(addr.toUpperCase(Locale.US));
+            evidence.remove(addr, BluetoothEvidence.Signal.ACL);
+            evidence.remove(addr, BluetoothEvidence.Signal.A2DP);
+            evidence.remove(addr, BluetoothEvidence.Signal.HFP);
+            evidence.remove(addr, BluetoothEvidence.Signal.DEVICE_IS_CONNECTED);
+        }
+        addLog("unpair " + (addr != null ? BluetoothEvidence.maskAddress(addr) : "?") + " ok=" + ok);
+        postRefresh("unpair", true);
+        return ok;
+    }
+
     public void cancelPendingConnection() {
         Handler w = work;
         if (!isRunning || w == null) return;

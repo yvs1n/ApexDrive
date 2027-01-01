@@ -165,7 +165,7 @@
                     style="@style/Widget.ApexDrive.RowDetail"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Bluetooth app on the head unit" />
+                    android:text="Manage, pair, and delete phones" />
             </LinearLayout>
 
             <ImageView

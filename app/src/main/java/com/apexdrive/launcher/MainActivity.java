@@ -121,6 +121,7 @@ public class MainActivity extends AppCompatActivity {
     private TopwayBtManager.Listener topwayBtListener;
     private AlertDialog addBtDeviceDialog;
     private LinearLayout activeTopwayDialogList;
+    private TextView activeBtManagerInfo;
     private LinearLayout activeScanList;
     private TextView activeScanHeader;
     private int priorityConnectAttempts = 0;
@@ -579,7 +580,7 @@ public class MainActivity extends AppCompatActivity {
             });
         }
         View rowSettings = viewCarPlay.findViewById(R.id.rowPhoneSettings);
-        if (rowSettings != null) rowSettings.setOnClickListener(v -> openBluetoothManager());
+        if (rowSettings != null) rowSettings.setOnClickListener(v -> showDeviceSelectorDialog(false));
         View rowPair = viewCarPlay.findViewById(R.id.rowPairPhone);
         if (rowPair != null) {
             rowPair.setOnClickListener(v -> {
@@ -620,47 +621,63 @@ public class MainActivity extends AppCompatActivity {
         if (list == null) return;
         list.removeAllViews();
         BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
+        java.util.Set<String> shownMacs = new java.util.HashSet<>();
         int shown = 0;
-        if (adapter != null && adapter.isEnabled()) {
-            String current = prefHelper.getSelectedDriverDevice();
-            try {
-                for (BluetoothDevice dev : adapter.getBondedDevices()) {
-                    if (shown >= 3) break;
-                    if (current != null && current.equalsIgnoreCase(dev.getAddress())) continue;
-                    String name = dev.getName();
-                    if (name == null || name.isEmpty()) continue;
-                    View row = getLayoutInflater().inflate(R.layout.item_phone_row, list, false);
-                    ((TextView) row.findViewById(R.id.tvPhoneRowName)).setText(name);
-                    ((TextView) row.findViewById(R.id.tvPhoneRowDetail)).setText("Paired");
-                    row.setOnClickListener(v -> showDeviceSelectorDialog(false));
-                    list.addView(row);
-                    shown++;
-                }
-            } catch (Exception ignored) {}
-        }
-        // Topway units manage paired phones on the MCU (TWUtil ch=8). Show real paired list + priority controls.
-        if (shown == 0 && TopwayBtManager.isAvailable()) {
+        // Topway units manage paired phones on the MCU (TWUtil ch=8). Show them first so Android BT never hides them.
+        if (TopwayBtManager.isAvailable()) {
             TopwayBtManager mgr = TopwayBtManager.getInstance();
             String priorityMac = TopwayBtManager.normalizeMac(prefHelper.getSelectedDriverDevice());
             String activeMac = TopwayBtManager.normalizeMac(mgr.getConnectedMac());
             List<TopwayBtManager.Device> paired = mgr.getPairedDevices();
             for (TopwayBtManager.Device dev : paired) {
                 if (shown >= 4) break;
+                shownMacs.add(dev.mac);
                 View row = getLayoutInflater().inflate(R.layout.item_phone_row, list, false);
                 boolean isConn = mgr.isConnected() && dev.mac.equals(activeMac);
                 boolean isPrio = !priorityMac.isEmpty() && dev.mac.equals(priorityMac);
                 ((TextView) row.findViewById(R.id.tvPhoneRowName)).setText((isPrio ? "★ " : "") + dev.name);
                 String sub = isConn ? "Connected" : (isPrio ? "Priority auto-connect" : "Paired · tap for options");
                 ((TextView) row.findViewById(R.id.tvPhoneRowDetail)).setText(sub);
+                View btnDel = row.findViewById(R.id.btnDeletePhoneRow);
+                if (btnDel != null) {
+                    btnDel.setVisibility(View.VISIBLE);
+                    btnDel.setOnClickListener(v -> confirmDeleteTopwayDevice(dev));
+                }
                 row.setOnClickListener(v -> showTopwayDeviceOptionsDialog(dev));
                 list.addView(row);
                 shown++;
             }
+        }
+        if (adapter != null && adapter.isEnabled()) {
+            String current = TopwayBtManager.normalizeMac(prefHelper.getSelectedDriverDevice());
+            try {
+                for (BluetoothDevice dev : adapter.getBondedDevices()) {
+                    if (shown >= 4) break;
+                    String mac = TopwayBtManager.normalizeMac(dev.getAddress());
+                    if (shownMacs.contains(mac) || (!current.isEmpty() && current.equals(mac))) continue;
+                    String name = dev.getName();
+                    if (name == null || name.isEmpty()) continue;
+                    View row = getLayoutInflater().inflate(R.layout.item_phone_row, list, false);
+                    ((TextView) row.findViewById(R.id.tvPhoneRowName)).setText(name);
+                    ((TextView) row.findViewById(R.id.tvPhoneRowDetail)).setText("Paired");
+                    View btnDel = row.findViewById(R.id.btnDeletePhoneRow);
+                    if (btnDel != null) {
+                        btnDel.setVisibility(View.VISIBLE);
+                        btnDel.setOnClickListener(v -> confirmDeleteAndroidDevice(dev, name, null, null));
+                    }
+                    row.setOnClickListener(v -> showDeviceSelectorDialog(false));
+                    list.addView(row);
+                    shown++;
+                }
+            } catch (Exception ignored) {}
+        }
+        if (TopwayBtManager.isAvailable()) {
+            TopwayBtManager mgr = TopwayBtManager.getInstance();
             if (shown == 0) {
                 View row = getLayoutInflater().inflate(R.layout.item_phone_row, list, false);
                 ((TextView) row.findViewById(R.id.tvPhoneRowName)).setText("Refresh paired devices");
                 ((TextView) row.findViewById(R.id.tvPhoneRowDetail)).setText(
-                        mgr.isOpen() ? "Tap to query car Bluetooth" : "Reconnect car Bluetooth");
+                        mgr.isOpen() ? "Tap to query car Bluetooth" : mgr.getStatus());
                 row.setOnClickListener(v -> {
                     mgr.refreshPairedDevices();
                     if (btWatcher != null) btWatcher.requestTopwayReconnect();
@@ -1318,7 +1335,7 @@ public class MainActivity extends AppCompatActivity {
                 notifier.show(Notifier.Kind.ALERT, "Can't open Android settings");
             }
         });
-        onSettingsRow(R.id.rowSetBluetooth, this::openBluetoothManager);
+        onSettingsRow(R.id.rowSetBluetooth, () -> showDeviceSelectorDialog(false));
         onSettingsRow(R.id.rowSetRestart, () -> {
             saveActiveTabForRecreate();
             recreate();
@@ -2204,18 +2221,55 @@ public class MainActivity extends AppCompatActivity {
                     } else if ("Open CarPlay".equals(picked)) {
                         launchCarPlay();
                     } else if (picked.startsWith("Remove")) {
-                        new AlertDialog.Builder(this)
-                                .setTitle("Remove " + dev.name + "?")
-                                .setMessage("Unpairs this phone from the car's Bluetooth module.")
-                                .setPositiveButton("Remove", (cd, cw) -> {
-                                    if (isPrio) prefHelper.setSelectedDriverDevice("", "");
-                                    mgr.removeDevice(dev.mac);
-                                    refreshOtherPhones();
-                                    notifier.show(Notifier.Kind.OK, "Removed " + dev.name);
-                                })
-                                .setNegativeButton("Cancel", null)
-                                .show();
+                        confirmDeleteTopwayDevice(dev);
                     }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void confirmDeleteTopwayDevice(final TopwayBtManager.Device dev) {
+        if (isFinishing() || dev == null) return;
+        final boolean isPrio = dev.mac.equals(TopwayBtManager.normalizeMac(prefHelper.getSelectedDriverDevice()));
+        new AlertDialog.Builder(this)
+                .setTitle("Delete " + dev.name + "?")
+                .setMessage("Removes this phone from the car's Bluetooth module.")
+                .setPositiveButton("Delete", (cd, cw) -> {
+                    if (isPrio) {
+                        prefHelper.setSelectedDriverDevice("", "");
+                        if (btnSelectDriverPhone != null) btnSelectDriverPhone.setText("Not chosen");
+                    }
+                    TopwayBtManager.getInstance().removeDevice(dev.mac);
+                    refreshOtherPhones();
+                    if (activeTopwayDialogList != null) renderTopwayDeviceList(activeTopwayDialogList);
+                    notifier.show(Notifier.Kind.OK, "Deleted " + dev.name);
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void confirmDeleteAndroidDevice(final BluetoothDevice dev, final String name,
+                                            final LinearLayout deviceContainer, final int[] accentHolder) {
+        if (isFinishing() || dev == null) return;
+        final String mac = TopwayBtManager.normalizeMac(dev.getAddress());
+        final boolean isPrio = !mac.isEmpty() && mac.equals(TopwayBtManager.normalizeMac(prefHelper.getSelectedDriverDevice()));
+        new AlertDialog.Builder(this)
+                .setTitle("Delete " + name + "?")
+                .setMessage("Unpairs this phone from Bluetooth.")
+                .setPositiveButton("Delete", (cd, cw) -> {
+                    boolean ok = btWatcher != null && btWatcher.unpairDevice(dev);
+                    if (ok && isPrio) {
+                        prefHelper.setSelectedDriverDevice("", "");
+                        if (btnSelectDriverPhone != null) btnSelectDriverPhone.setText("Not chosen");
+                    }
+                    refreshOtherPhones();
+                    if (deviceContainer != null && accentHolder != null && deviceSelectorDialog != null && deviceSelectorDialog.isShowing()) {
+                        BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
+                        populateDeviceListWithLoader(null, deviceContainer, null, a, accentHolder[0], 0);
+                    }
+                    notifier.show(ok ? Notifier.Kind.OK : Notifier.Kind.CAUTION,
+                            ok ? "Removed " + name : "Couldn't unpair " + name,
+                            ok ? "" : "Try Car BT app");
                 })
                 .setNegativeButton("Cancel", null)
                 .show();
@@ -2316,24 +2370,56 @@ public class MainActivity extends AppCompatActivity {
         String prioMac = TopwayBtManager.normalizeMac(prefHelper.getSelectedDriverDevice());
         String activeMac = TopwayBtManager.normalizeMac(mgr.getConnectedMac());
         List<TopwayBtManager.Device> paired = mgr.getPairedDevices();
+        java.util.Set<String> seenMacs = new java.util.HashSet<>();
+
+        if (activeBtManagerInfo != null) {
+            String btName = mgr.getLocalName();
+            String pin = mgr.getLocalPin();
+            StringBuilder info = new StringBuilder();
+            if (!btName.isEmpty()) info.append(btName);
+            if (!pin.isEmpty()) info.append(info.length() > 0 ? " · PIN " : "PIN ").append(pin);
+            if (info.length() > 0) info.append(" · ");
+            info.append(mgr.getStatus());
+            activeBtManagerInfo.setText(info.toString());
+            activeBtManagerInfo.setVisibility(View.VISIBLE);
+        }
 
         if (paired.isEmpty()) {
             TextView tvInfo = new TextView(this);
             tvInfo.setText(mgr.isOpen()
-                    ? "No paired devices returned yet. Tap Add / Pair Device or Reconnect below."
-                    : "Car Bluetooth module status: " + mgr.getStatus());
+                    ? "No paired devices yet. Tap Pair a phone below to scan, or Refresh."
+                    : "Car Bluetooth module status: " + mgr.getStatus()
+                            + "\nTap Car BT app if your firmware locks Bluetooth.");
             tvInfo.setTextColor(color(R.color.ad_label_2));
             tvInfo.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, getResources().getDimension(R.dimen.ad_text_label));
-            tvInfo.setPadding(16, 12, 16, 16);
+            tvInfo.setPadding(16, 12, 16, 12);
             tvInfo.setGravity(Gravity.CENTER);
             container.addView(tvInfo);
+
+            Button btnRefresh = new Button(this);
+            btnRefresh.setText(mgr.isOpen() ? "Refresh paired list" : "Retry car Bluetooth");
+            btnRefresh.setAllCaps(false);
+            btnRefresh.setTextColor(color(R.color.ad_label_1));
+            btnRefresh.setBackground(skinBackground(R.drawable.ad_bg_btn_secondary));
+            btnRefresh.setOnClickListener(v -> {
+                mgr.refreshPairedDevices();
+                if (btWatcher != null) btWatcher.requestTopwayReconnect();
+                notifier.show(Notifier.Kind.INFO, "Refreshing car Bluetooth");
+            });
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            rlp.gravity = Gravity.CENTER_HORIZONTAL;
+            rlp.bottomMargin = dp(8);
+            container.addView(btnRefresh, rlp);
         } else {
             LayoutInflater inflater = LayoutInflater.from(this);
             for (TopwayBtManager.Device dev : paired) {
+                seenMacs.add(dev.mac);
                 View card = inflater.inflate(R.layout.item_device_card, container, false);
                 TextView tvName = card.findViewById(R.id.tvDialogDeviceName);
                 TextView tvStatus = card.findViewById(R.id.tvDialogDeviceStatus);
                 TextView btnConnect = card.findViewById(R.id.btnConnectPill);
+                View btnDelete = card.findViewById(R.id.btnDeleteDevice);
                 View ivConnected = card.findViewById(R.id.ivDialogConnected);
                 ImageView ivIcon = card.findViewById(R.id.ivDialogDeviceIcon);
 
@@ -2345,43 +2431,51 @@ public class MainActivity extends AppCompatActivity {
                     ivIcon.setImageResource(R.drawable.ic_sym_phone_iphone);
                 }
                 if (isConn) {
-                    tvStatus.setText(isPrio ? "Connected · Priority phone" : "Connected");
-                    btnConnect.setText("Options");
+                    tvStatus.setText(isPrio ? "Connected · Priority phone" : "Connected · tap for options");
+                    btnConnect.setText("Disconnect");
                     if (ivConnected != null) ivConnected.setVisibility(View.VISIBLE);
                 } else {
-                    tvStatus.setText(isPrio ? "Priority auto-connect" : "Paired · hold or tap for options");
+                    tvStatus.setText(isPrio ? "Priority auto-connect" : "Paired · tap for options");
                     btnConnect.setText("Connect");
                 }
                 btnConnect.setOnClickListener(v -> {
+                    userManuallyChoseBt = true;
                     if (isConn) {
-                        showTopwayDeviceOptionsDialog(dev);
+                        mgr.disconnect();
+                        notifier.show(Notifier.Kind.INFO, "Disconnecting " + dev.name);
                     } else {
-                        userManuallyChoseBt = true;
                         mgr.connectDevice(dev.mac);
                         notifier.show(Notifier.Kind.INFO, "Connecting to " + dev.name);
                         if (deviceSelectorDialog != null) deviceSelectorDialog.dismiss();
                     }
                 });
+                if (btnDelete != null) {
+                    btnDelete.setVisibility(View.VISIBLE);
+                    btnDelete.setOnClickListener(v -> confirmDeleteTopwayDevice(dev));
+                }
                 card.setOnClickListener(v -> showTopwayDeviceOptionsDialog(dev));
                 container.addView(card);
             }
         }
 
-        Button btnAdd = new Button(this);
-        btnAdd.setText("Add / Scan New Phone");
-        btnAdd.setAllCaps(false);
-        btnAdd.setTextColor(color(R.color.ad_on_accent));
-        btnAdd.setBackgroundColor(accent());
-        btnAdd.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, getResources().getDimension(R.dimen.ad_text_label));
-        btnAdd.setPadding(dp(20), dp(14), dp(20), dp(14));
-        btnAdd.setOnClickListener(v -> {
-            if (deviceSelectorDialog != null) deviceSelectorDialog.dismiss();
-            showAddBluetoothDeviceDialog();
-        });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(8);
-        container.addView(btnAdd, lp);
+        // Also append any Android-bonded devices not already listed by Topway MCU so none are hidden.
+        BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
+        if (adapter != null && adapter.isEnabled()) {
+            try {
+                java.util.Set<BluetoothDevice> bonded = adapter.getBondedDevices();
+                java.util.Set<BluetoothDevice> extras = new java.util.LinkedHashSet<>();
+                if (bonded != null) {
+                    for (BluetoothDevice d : bonded) {
+                        if (d != null && !seenMacs.contains(TopwayBtManager.normalizeMac(d.getAddress()))) {
+                            extras.add(d);
+                        }
+                    }
+                }
+                if (!extras.isEmpty()) {
+                    renderDeviceCards(extras, container, accent(), true);
+                }
+            } catch (Exception ignored) {}
+        }
     }
 
     private void initTopwayRadio() {
@@ -3753,10 +3847,12 @@ public class MainActivity extends AppCompatActivity {
         }
 
         LinearLayout deviceContainer = dialogView.findViewById(R.id.deviceListContainer);
+        activeBtManagerInfo = dialogView.findViewById(R.id.tvBtManagerInfo);
         View layoutDeviceLoading = dialogView.findViewById(R.id.layoutDeviceLoading);
         ProgressBar pbDeviceLoading = dialogView.findViewById(R.id.pbDeviceLoading);
         TextView tvDeviceLoadingText = dialogView.findViewById(R.id.tvDeviceLoadingText);
         Button btnPair = dialogView.findViewById(R.id.btnPairNewDevice);
+        Button btnCarBtApp = dialogView.findViewById(R.id.btnCarBtApp);
         View btnSkip = dialogView.findViewById(R.id.btnSkipSelector);
 
         int accentColor = accent();
@@ -3769,6 +3865,18 @@ public class MainActivity extends AppCompatActivity {
 
         if (btnPair != null) {
             btnPair.setOnClickListener(v -> {
+                cleanupDialogBtReceivers();
+                if (deviceSelectorDialog != null) deviceSelectorDialog.dismiss();
+                if (TopwayBtManager.isAvailable()) {
+                    showAddBluetoothDeviceDialog();
+                } else {
+                    openBluetoothManager();
+                }
+            });
+        }
+
+        if (btnCarBtApp != null) {
+            btnCarBtApp.setOnClickListener(v -> {
                 cleanupDialogBtReceivers();
                 if (deviceSelectorDialog != null) deviceSelectorDialog.dismiss();
                 openBluetoothManager();
@@ -3785,6 +3893,7 @@ public class MainActivity extends AppCompatActivity {
         deviceSelectorDialog.setOnDismissListener(dialog -> {
             cleanupDialogBtReceivers();
             activeTopwayDialogList = null;
+            activeBtManagerInfo = null;
             if (isBtConnecting && btWatcher != null) {
                 btWatcher.cancelPendingConnection();
                 isBtConnecting = false;
@@ -3795,22 +3904,22 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void populateDeviceListWithLoader(View dialogView, LinearLayout deviceContainer, View layoutDeviceLoading, BluetoothAdapter adapter, int accentColor, int attempt) {
-        @SuppressLint("MissingPermission")
-        java.util.Set<BluetoothDevice> pairedDevices = (adapter != null && adapter.isEnabled()) ? adapter.getBondedDevices() : null;
-
-        if (pairedDevices != null && !pairedDevices.isEmpty()) {
-            if (layoutDeviceLoading != null) layoutDeviceLoading.setVisibility(View.GONE);
-            renderDeviceCards(pairedDevices, deviceContainer, accentColor);
-            return;
-        }
-
-        // Topway head units manage Bluetooth on the MCU via TWUtil(8) rather than Android's BluetoothAdapter.
+        // Topway head units manage Bluetooth on the MCU via TWUtil(8) — always show it first so Android BT never hides it.
         if (TopwayBtManager.isAvailable() && deviceContainer != null) {
             cleanupDialogBtReceivers();
             if (layoutDeviceLoading != null) layoutDeviceLoading.setVisibility(View.GONE);
             activeTopwayDialogList = deviceContainer;
             TopwayBtManager.getInstance().refreshPairedDevices();
             renderTopwayDeviceList(deviceContainer);
+            return;
+        }
+
+        @SuppressLint("MissingPermission")
+        java.util.Set<BluetoothDevice> pairedDevices = (adapter != null && adapter.isEnabled()) ? adapter.getBondedDevices() : null;
+
+        if (pairedDevices != null && !pairedDevices.isEmpty()) {
+            if (layoutDeviceLoading != null) layoutDeviceLoading.setVisibility(View.GONE);
+            renderDeviceCards(pairedDevices, deviceContainer, accentColor, false);
             return;
         }
 
@@ -3833,7 +3942,7 @@ public class MainActivity extends AppCompatActivity {
                             if (devices != null && !devices.isEmpty()) {
                                 cleanupDialogBtReceivers();
                                 if (layoutDeviceLoading != null) layoutDeviceLoading.setVisibility(View.GONE);
-                                renderDeviceCards(devices, deviceContainer, accentColor);
+                                renderDeviceCards(devices, deviceContainer, accentColor, false);
                             }
                         }
                     }
@@ -3872,17 +3981,19 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @SuppressLint("MissingPermission")
-    private void renderDeviceCards(java.util.Set<BluetoothDevice> pairedDevices, LinearLayout deviceContainer, int accentColor) {
+    private void renderDeviceCards(java.util.Set<BluetoothDevice> pairedDevices, LinearLayout deviceContainer, int accentColor, boolean append) {
         if (deviceContainer == null) return;
-        deviceContainer.removeAllViews();
+        if (!append) deviceContainer.removeAllViews();
         LayoutInflater inflater = LayoutInflater.from(this);
         String savedAddr = prefHelper.getSelectedDriverDevice();
+        final int[] accentHolder = new int[]{accentColor};
 
         for (BluetoothDevice device : pairedDevices) {
             View card = inflater.inflate(R.layout.item_device_card, deviceContainer, false);
             TextView tvName = card.findViewById(R.id.tvDialogDeviceName);
             TextView tvStatus = card.findViewById(R.id.tvDialogDeviceStatus);
             TextView btnConnect = card.findViewById(R.id.btnConnectPill);
+            View btnDelete = card.findViewById(R.id.btnDeleteDevice);
             View ivConnected = card.findViewById(R.id.ivDialogConnected);
             ImageView ivIcon = card.findViewById(R.id.ivDialogDeviceIcon);
             int label2 = color(R.color.ad_label_2);
@@ -3890,6 +4001,10 @@ public class MainActivity extends AppCompatActivity {
             @SuppressLint("MissingPermission")
             String name = (device.getName() != null && !device.getName().isEmpty()) ? device.getName() : "Phone (" + device.getAddress() + ")";
             tvName.setText(name);
+            if (btnDelete != null) {
+                btnDelete.setVisibility(View.VISIBLE);
+                btnDelete.setOnClickListener(v -> confirmDeleteAndroidDevice(device, name, deviceContainer, accentHolder));
+            }
 
             boolean isActuallyConnected = (btWatcher != null && btWatcher.isDeviceCurrentlyConnected(device));
             boolean isSavedDriver = (savedAddr != null && savedAddr.equalsIgnoreCase(device.getAddress()));

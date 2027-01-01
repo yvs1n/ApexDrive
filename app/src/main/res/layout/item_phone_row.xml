@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- A paired phone in the Other phones list. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     style="@style/Widget.ApexDrive.Row"
     android:layout_marginTop="12dp"
     android:clickable="true"
@@ -28,4 +29,16 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
     </LinearLayout>
+
+    <ImageButton
+        android:id="@+id/btnDeletePhoneRow"
+        style="@style/Widget.ApexDrive.IconButton"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_marginStart="8dp"
+        android:background="@drawable/ad_bg_btn_quiet"
+        android:src="@drawable/ic_sym_close"
+        app:tint="@color/ad_label_2"
+        android:visibility="gone"
+        android:contentDescription="Delete device" />
 </LinearLayout>
