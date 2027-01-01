@@ -492,9 +492,8 @@ public class BluetoothWatcher {
         TopwayBtManager twMgr = TopwayBtManager.getInstance();
         boolean mgrConnected = TopwayBtManager.isAvailable() && twMgr.isConnected();
         boolean anyTwConnected = mgrConnected || twBtConnected;
-        String effectiveTwName = mgrConnected && !twMgr.getConnectedName().isEmpty()
-                ? twMgr.getConnectedName()
-                : (!twBtName.isEmpty() ? twBtName : "Car Bluetooth");
+        String rawTwName = mgrConnected ? twMgr.getConnectedName() : twBtName;
+        String effectiveTwName = TopwayBtManager.sanitizeConnectedName(rawTwName, twMgr.getLocalName(), null);
         if (mgrConnected && !twMgr.getConnectedMac().isEmpty()) {
             twBtAddress = twMgr.getConnectedMac();
         }

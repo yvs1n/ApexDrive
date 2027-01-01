@@ -623,18 +623,20 @@ public class MainActivity extends AppCompatActivity {
         BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
         java.util.Set<String> shownMacs = new java.util.HashSet<>();
         int shown = 0;
-        // Topway units manage paired phones on the MCU (TWUtil ch=8). Show them first so Android BT never hides them.
-        if (TopwayBtManager.isAvailable()) {
+        // Topway units manage paired phones exclusively on the MCU (TWUtil ch=8), matching com.tw.bt.
+        boolean topwayActive = TopwayBtManager.isAvailable();
+        boolean topwayAuthoritative = false;
+        if (topwayActive) {
             TopwayBtManager mgr = TopwayBtManager.getInstance();
-            String priorityMac = TopwayBtManager.normalizeMac(prefHelper.getSelectedDriverDevice());
-            String activeMac = TopwayBtManager.normalizeMac(mgr.getConnectedMac());
+            topwayAuthoritative = mgr.isOpen();
+            String priorityMac = TopwayBtManager.canonicalMac(prefHelper.getSelectedDriverDevice());
+            String activeMac = TopwayBtManager.canonicalMac(mgr.getConnectedMac());
             List<TopwayBtManager.Device> paired = mgr.getPairedDevices();
             for (TopwayBtManager.Device dev : paired) {
-                if (shown >= 4) break;
-                shownMacs.add(dev.mac);
+                shownMacs.add(TopwayBtManager.canonicalMac(dev.mac));
                 View row = getLayoutInflater().inflate(R.layout.item_phone_row, list, false);
-                boolean isConn = mgr.isConnected() && dev.mac.equals(activeMac);
-                boolean isPrio = !priorityMac.isEmpty() && dev.mac.equals(priorityMac);
+                boolean isConn = mgr.isConnected() && TopwayBtManager.canonicalMac(dev.mac).equals(activeMac);
+                boolean isPrio = !priorityMac.isEmpty() && TopwayBtManager.canonicalMac(dev.mac).equals(priorityMac);
                 ((TextView) row.findViewById(R.id.tvPhoneRowName)).setText((isPrio ? "★ " : "") + dev.name);
                 String sub = isConn ? "Connected" : (isPrio ? "Priority auto-connect" : "Paired · tap for options");
                 ((TextView) row.findViewById(R.id.tvPhoneRowDetail)).setText(sub);
@@ -648,12 +650,13 @@ public class MainActivity extends AppCompatActivity {
                 shown++;
             }
         }
-        if (adapter != null && adapter.isEnabled()) {
-            String current = TopwayBtManager.normalizeMac(prefHelper.getSelectedDriverDevice());
+        // Only fall back to Android's separate bonded list when Topway MCU BT is unavailable/closed.
+        if (!topwayAuthoritative && adapter != null && adapter.isEnabled()) {
+            String current = TopwayBtManager.canonicalMac(prefHelper.getSelectedDriverDevice());
             try {
                 for (BluetoothDevice dev : adapter.getBondedDevices()) {
                     if (shown >= 4) break;
-                    String mac = TopwayBtManager.normalizeMac(dev.getAddress());
+                    String mac = TopwayBtManager.canonicalMac(dev.getAddress());
                     if (shownMacs.contains(mac) || (!current.isEmpty() && current.equals(mac))) continue;
                     String name = dev.getName();
                     if (name == null || name.isEmpty()) continue;
@@ -1090,6 +1093,10 @@ public class MainActivity extends AppCompatActivity {
         View btnScanDown = viewAudio.findViewById(R.id.btnRadioScanDown);
         btnScanDown.setOnClickListener(v -> {
             try {
+                if (isRadioPlaying && topwayRadio != null && TopwayRadio.isAvailable()) {
+                    topwayRadio.step(false);
+                    return;
+                }
                 int current = TopwayRadio.parseMhzToTenKhz(tvFreq.getText().toString());
                 if (current < 0) current = prefHelper.getRadioFreqTenKhz();
                 int next = Math.max(TopwayRadio.FM_MIN_10KHZ, current - 10);
@@ -1115,6 +1122,10 @@ public class MainActivity extends AppCompatActivity {
         View btnScanUp = viewAudio.findViewById(R.id.btnRadioScanUp);
         btnScanUp.setOnClickListener(v -> {
             try {
+                if (isRadioPlaying && topwayRadio != null && TopwayRadio.isAvailable()) {
+                    topwayRadio.step(true);
+                    return;
+                }
                 int current = TopwayRadio.parseMhzToTenKhz(tvFreq.getText().toString());
                 if (current < 0) current = prefHelper.getRadioFreqTenKhz();
                 int next = Math.min(TopwayRadio.FM_MAX_10KHZ, current + 10);
@@ -2368,8 +2379,8 @@ public class MainActivity extends AppCompatActivity {
         if (container == null) return;
         container.removeAllViews();
         TopwayBtManager mgr = TopwayBtManager.getInstance();
-        String prioMac = TopwayBtManager.normalizeMac(prefHelper.getSelectedDriverDevice());
-        String activeMac = TopwayBtManager.normalizeMac(mgr.getConnectedMac());
+        String prioMac = TopwayBtManager.canonicalMac(prefHelper.getSelectedDriverDevice());
+        String activeMac = TopwayBtManager.canonicalMac(mgr.getConnectedMac());
         List<TopwayBtManager.Device> paired = mgr.getPairedDevices();
         java.util.Set<String> seenMacs = new java.util.HashSet<>();
 
@@ -2415,7 +2426,8 @@ public class MainActivity extends AppCompatActivity {
         } else {
             LayoutInflater inflater = LayoutInflater.from(this);
             for (TopwayBtManager.Device dev : paired) {
-                seenMacs.add(dev.mac);
+                String devKey = TopwayBtManager.canonicalMac(dev.mac);
+                seenMacs.add(devKey);
                 View card = inflater.inflate(R.layout.item_device_card, container, false);
                 TextView tvName = card.findViewById(R.id.tvDialogDeviceName);
                 TextView tvStatus = card.findViewById(R.id.tvDialogDeviceStatus);
@@ -2424,8 +2436,8 @@ public class MainActivity extends AppCompatActivity {
                 View ivConnected = card.findViewById(R.id.ivDialogConnected);
                 ImageView ivIcon = card.findViewById(R.id.ivDialogDeviceIcon);
 
-                boolean isConn = mgr.isConnected() && dev.mac.equals(activeMac);
-                boolean isPrio = !prioMac.isEmpty() && dev.mac.equals(prioMac);
+                boolean isConn = mgr.isConnected() && devKey.equals(activeMac);
+                boolean isPrio = !prioMac.isEmpty() && devKey.equals(prioMac);
                 tvName.setText((isPrio ? "★ " : "") + dev.name);
                 tvStatus.setTextColor(color(R.color.ad_label_2));
                 if (ivIcon != null && dev.name.toLowerCase(Locale.US).contains("iphone")) {
@@ -2459,23 +2471,26 @@ public class MainActivity extends AppCompatActivity {
             }
         }
 
-        // Also append any Android-bonded devices not already listed by Topway MCU so none are hidden.
-        BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
-        if (adapter != null && adapter.isEnabled()) {
-            try {
-                java.util.Set<BluetoothDevice> bonded = adapter.getBondedDevices();
-                java.util.Set<BluetoothDevice> extras = new java.util.LinkedHashSet<>();
-                if (bonded != null) {
-                    for (BluetoothDevice d : bonded) {
-                        if (d != null && !seenMacs.contains(TopwayBtManager.normalizeMac(d.getAddress()))) {
-                            extras.add(d);
+        // Only fall back to Android-bonded devices when Topway MCU BT is closed/unavailable.
+        // Matches stock com.tw.bt and avoids duplicate/stale Android entries.
+        if (!mgr.isOpen()) {
+            BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
+            if (adapter != null && adapter.isEnabled()) {
+                try {
+                    java.util.Set<BluetoothDevice> bonded = adapter.getBondedDevices();
+                    java.util.Set<BluetoothDevice> extras = new java.util.LinkedHashSet<>();
+                    if (bonded != null) {
+                        for (BluetoothDevice d : bonded) {
+                            if (d != null && !seenMacs.contains(TopwayBtManager.canonicalMac(d.getAddress()))) {
+                                extras.add(d);
+                            }
                         }
                     }
-                }
-                if (!extras.isEmpty()) {
-                    renderDeviceCards(extras, container, accent(), true);
-                }
-            } catch (Exception ignored) {}
+                    if (!extras.isEmpty()) {
+                        renderDeviceCards(extras, container, accent(), true);
+                    }
+                } catch (Exception ignored) {}
+            }
         }
     }
 
@@ -3521,11 +3536,11 @@ public class MainActivity extends AppCompatActivity {
 
     @SuppressLint("MissingPermission")
     private boolean isSavedPhoneConnected() {
-        String saved = TopwayBtManager.normalizeMac(prefHelper.getSelectedDriverDevice());
+        String saved = TopwayBtManager.canonicalMac(prefHelper.getSelectedDriverDevice());
         if (saved.isEmpty() || btWatcher == null) return false;
         BluetoothDevice dev = btWatcher.getConnectedDevice();
-        if (dev != null && saved.equalsIgnoreCase(dev.getAddress())) return true;
-        String twMac = TopwayBtManager.normalizeMac(btWatcher.getTopwayConnectedAddress());
+        if (dev != null && saved.equals(TopwayBtManager.canonicalMac(dev.getAddress()))) return true;
+        String twMac = TopwayBtManager.canonicalMac(btWatcher.getTopwayConnectedAddress());
         return !twMac.isEmpty() && saved.equals(twMac);
     }
 

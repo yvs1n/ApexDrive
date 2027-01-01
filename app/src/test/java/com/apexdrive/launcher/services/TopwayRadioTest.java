@@ -52,4 +52,10 @@ public class TopwayRadioTest {
         assertEquals("87.5", TopwayRadio.formatTenKhzToMhz(7000));
         assertEquals("108.0", TopwayRadio.formatTenKhzToMhz(12000));
     }
+
+    @Test
+    public void stepDirectionMatchesComTwRadio() {
+        assertEquals(0, TopwayRadio.stepArg(false));
+        assertEquals(1, TopwayRadio.stepArg(true));
+    }
 }

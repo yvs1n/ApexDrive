@@ -55,4 +55,30 @@ public class TopwayBtManagerTest {
                 TopwayBtManager.decideAutoConnect("AA:BB:CC:11:22:33", true, true, true, "DD:EE:FF:44:55:66", paired)
         );
     }
+
+    @Test
+    public void canonicalMacMatchesColonAndColonlessFormats() {
+        assertEquals("DC9E8F65D6C8", TopwayBtManager.canonicalMac("DC:9E:8F:65:D6:C8"));
+        assertEquals("DC9E8F65D6C8", TopwayBtManager.canonicalMac("dc9e8f65d6c8"));
+        assertEquals("DC9E8F65D6C8", TopwayBtManager.canonicalMac(" dc-9e-8f-65-d6-c8 "));
+        List<TopwayBtManager.Device> paired = Collections.singletonList(
+                new TopwayBtManager.Device("DC9E8F65D6C8", "Mohamed's iPhone")
+        );
+        assertEquals(
+                TopwayBtManager.AutoConnectAction.ALREADY_CONNECTED,
+                TopwayBtManager.decideAutoConnect("DC:9E:8F:65:D6:C8", true, true, true, "dc9e8f65d6c8", paired)
+        );
+    }
+
+    @Test
+    public void sanitizeConnectedNameBlocksHeadUnitSelfName() {
+        assertEquals("Mohamed's iPhone",
+                TopwayBtManager.sanitizeConnectedName("SantafemR", "SantafemR", "Mohamed's iPhone"));
+        assertEquals("Connected phone",
+                TopwayBtManager.sanitizeConnectedName("santafemr", "SantafemR", ""));
+        assertEquals("Connected phone",
+                TopwayBtManager.sanitizeConnectedName("", "SantafemR", "SantafemR"));
+        assertEquals("Yassin's iPhone",
+                TopwayBtManager.sanitizeConnectedName("Yassin's iPhone", "SantafemR", "Fallback"));
+    }
 }

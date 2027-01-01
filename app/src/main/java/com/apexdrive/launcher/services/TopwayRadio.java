@@ -191,9 +191,10 @@ public final class TopwayRadio {
         bus.write(ID_RADIO_BAND, 0);
         bus.write(ID_RADIO_STATE, 0xff);
         bus.write(ID_RADIO_RDS, 0xff);
-        if (isValidFmTenKhz(freq10kHz) && (!hasHardwareFreq || freq10kHz != lastFreq10kHz)) {
+        // Match com.tw.radio.RadioActivity.onResume(): only send 0x0402 on explicit tune(),
+        // never override the tuner IC's current frequency with a stale cached value on play().
+        if (isValidFmTenKhz(freq10kHz) && !hasHardwareFreq) {
             lastFreq10kHz = freq10kHz;
-            bus.write(ID_RADIO_FREQ, 0xff, freq10kHz);
         }
         return muxRc >= 0;
     }
@@ -224,9 +225,23 @@ public final class TopwayRadio {
         return rc >= 0;
     }
 
+    /** Direction argument for manual step {@code write(0x0401, 2, dir)} matching com.tw.radio. */
+    public static int stepArg(boolean up) {
+        return up ? 1 : 0;
+    }
+
+    /** Manual step down/up (matches com.tw.radio.RadioActivity.onClick: write(0x0401, 2, 0/1)). */
+    public boolean step(boolean up) {
+        if (!isAvailable()) return false;
+        TwBus bus = TwBus.getInstance();
+        int rc = bus.write(ID_RADIO_STATE, 2, stepArg(up));
+        bus.write(ID_RADIO_STATE, 0xff);
+        return rc >= 0;
+    }
+
     /** Seeks to the next/previous strong station. */
     public boolean seek(boolean up) {
         if (!isAvailable()) return false;
-        return TwBus.getInstance().write(ID_RADIO_STATE, 1, up ? 1 : 0) >= 0;
+        return TwBus.getInstance().write(ID_RADIO_STATE, 1, stepArg(up)) >= 0;
     }
 }

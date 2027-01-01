@@ -99,6 +99,33 @@ public final class TopwayBtManager {
         return mac == null ? "" : mac.trim().toUpperCase(Locale.US);
     }
 
+    /** Uppercase MAC with ':'/'-'/space removed so Topway and Android addresses match. */
+    public static String canonicalMac(String mac) {
+        if (mac == null) return "";
+        String s = mac.trim().toUpperCase(Locale.US);
+        StringBuilder sb = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            if (ch != ':' && ch != '-' && ch != ' ') sb.append(ch);
+        }
+        return sb.toString();
+    }
+
+    /** Guards against the head unit's own BT name (e.g. "SantafemR") leaking as a phone name. */
+    public static String sanitizeConnectedName(String candidate, String localBtName, String pairedFallback) {
+        String c = candidate == null ? "" : candidate.trim();
+        String self = localBtName == null ? "" : localBtName.trim();
+        if (!c.isEmpty() && !self.isEmpty() && c.equalsIgnoreCase(self)) {
+            c = "";
+        }
+        if (!c.isEmpty()) return c;
+        String fb = pairedFallback == null ? "" : pairedFallback.trim();
+        if (!fb.isEmpty() && (self.isEmpty() || !fb.equalsIgnoreCase(self))) {
+            return fb;
+        }
+        return "Connected phone";
+    }
+
     /**
      * Pure-Java priority auto-connect decision so phones do not fight over the head unit.
      */
@@ -109,10 +136,10 @@ public final class TopwayBtManager {
             boolean isConnected,
             String currentConnectedMac,
             List<Device> pairedDevices) {
-        String target = normalizeMac(priorityMac);
+        String target = canonicalMac(priorityMac);
         if (!autoConnectEnabled || target.isEmpty()) return AutoConnectAction.NONE;
 
-        String current = normalizeMac(currentConnectedMac);
+        String current = canonicalMac(currentConnectedMac);
         if (isConnected && !current.isEmpty() && target.equals(current)) {
             return AutoConnectAction.ALREADY_CONNECTED;
         }
@@ -120,7 +147,7 @@ public final class TopwayBtManager {
         boolean targetKnown = pairedDevices == null || pairedDevices.isEmpty();
         if (!targetKnown) {
             for (Device d : pairedDevices) {
-                if (d != null && target.equals(normalizeMac(d.mac))) {
+                if (d != null && target.equals(canonicalMac(d.mac))) {
                     targetKnown = true;
                     break;
                 }
@@ -261,13 +288,8 @@ public final class TopwayBtManager {
                 connected = nowConn;
                 if (nowConn) {
                     if (!s3.isEmpty()) connectedMac = normalizeMac(s3);
-                    if (!s4.isEmpty()) connectedName = s4;
-                    else if (!connectedMac.isEmpty()) {
-                        synchronized (pairedMap) {
-                            Device d = pairedMap.get(connectedMac);
-                            if (d != null) connectedName = d.name;
-                        }
-                    }
+                    String fallback = findPairedNameLocked(connectedMac);
+                    connectedName = sanitizeConnectedName(s4, localName, fallback);
                     logEvent("connected: " + connectedName + " (" + connectedMac + ") state=" + arg1);
                 } else {
                     connectedMac = "";
@@ -294,6 +316,9 @@ public final class TopwayBtManager {
             case 0x001f: { // Local BT name
                 if (!s3.isEmpty()) localName = s3;
                 else if (obj instanceof String) localName = ((String) obj).trim();
+                if (connected && !localName.isEmpty() && connectedName.equalsIgnoreCase(localName)) {
+                    connectedName = sanitizeConnectedName(connectedName, localName, findPairedNameLocked(connectedMac));
+                }
                 notifyListeners();
                 break;
             }
@@ -426,6 +451,19 @@ public final class TopwayBtManager {
             for (String e : eventLog) sb.append("  ").append(e).append('\n');
         }
         return sb.toString();
+    }
+
+    private String findPairedNameLocked(String mac) {
+        String key = canonicalMac(mac);
+        if (key.isEmpty()) return "";
+        synchronized (pairedMap) {
+            for (Device d : pairedMap.values()) {
+                if (d != null && key.equals(canonicalMac(d.mac))) {
+                    return d.name;
+                }
+            }
+        }
+        return "";
     }
 
     private void logEvent(String line) {
