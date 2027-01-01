@@ -2363,6 +2363,7 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    @SuppressLint("MissingPermission")
     private void renderTopwayDeviceList(LinearLayout container) {
         if (container == null) return;
         container.removeAllViews();
