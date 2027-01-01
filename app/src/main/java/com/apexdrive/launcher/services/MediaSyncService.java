@@ -354,7 +354,7 @@ public class MediaSyncService extends NotificationListenerService {
     }
 
     /**
-     * Limits art to 512x512. The old bitmap is deliberately NOT recycled: the UI may still be
+     * Limits art to 256x256. The old bitmap is deliberately NOT recycled: the UI may still be
      * drawing it, and drawing a recycled bitmap crashes. The GC reclaims it.
      */
     private static Bitmap scaleDown(Bitmap src) {

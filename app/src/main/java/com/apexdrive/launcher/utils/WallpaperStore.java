@@ -47,13 +47,15 @@ public final class WallpaperStore {
 
             BitmapFactory.Options opts = new BitmapFactory.Options();
             opts.inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, width, height);
+            opts.inPreferredConfig = Bitmap.Config.RGB_565;
             Bitmap src;
             try (InputStream in = context.getContentResolver().openInputStream(uri)) {
                 src = BitmapFactory.decodeStream(in, null, opts);
             }
             if (src == null) return false;
 
-            Bitmap out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+            // JPEG output has no alpha; RGB_565 halves RAM on 2 GB head units (1.2 MB vs 2.4 MB at 1024x600).
+            Bitmap out = Bitmap.createBitmap(width, height, Bitmap.Config.RGB_565);
             new Canvas(out).drawBitmap(src, centerCrop(src.getWidth(), src.getHeight(), width, height),
                     new Rect(0, 0, width, height), new Paint(Paint.FILTER_BITMAP_FLAG));
             src.recycle();
@@ -73,7 +75,9 @@ public final class WallpaperStore {
         File f = file(context);
         if (!f.exists()) return null;
         try {
-            return BitmapFactory.decodeFile(f.getAbsolutePath());
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inPreferredConfig = Bitmap.Config.RGB_565;
+            return BitmapFactory.decodeFile(f.getAbsolutePath(), opts);
         } catch (OutOfMemoryError e) {
             return null;
         }

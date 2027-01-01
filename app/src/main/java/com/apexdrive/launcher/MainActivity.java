@@ -2961,7 +2961,9 @@ public class MainActivity extends AppCompatActivity {
         boolean hasImage = wallpaperImage != null || hasSavedWallpaperFile();
         boolean curNight = skin.look().night;
         float radius = dp(12);
+        boolean rebuilt = false;
         if (strip.getChildCount() != Look.WALLPAPER_NAMES.length) {
+            rebuilt = true;
             strip.removeAllViews();
             int w = dp(96), h = dp(64), gap = dp(12);
             for (int i = 0; i < Look.WALLPAPER_NAMES.length; i++) {
@@ -2995,7 +2997,7 @@ public class MainActivity extends AppCompatActivity {
             lastWpSwatchSelected = -1;
         }
         int curAccent = color(R.color.ad_accent);
-        boolean artChanged = (curNight != lastWpSwatchNight) || (wallpaperImage != lastWpSwatchBmp);
+        boolean artChanged = rebuilt || (curNight != lastWpSwatchNight) || (wallpaperImage != lastWpSwatchBmp);
         boolean selChanged = (selected != lastWpSwatchSelected) || (curAccent != lastWpSwatchAccent);
         if (!artChanged && !selChanged) return;
         lastWpSwatchNight = curNight;
@@ -3168,13 +3170,26 @@ public class MainActivity extends AppCompatActivity {
         if (targetView.getParent() == null) {
             viewContainer.addView(targetView);
         }
-        // Keep inflated screens attached and toggle VISIBLE/GONE to avoid full detach/relayout
-        // on tab switches. GONE views do not receive touches, animate, or expose accessibility nodes.
-        for (int i = 0; i < viewContainer.getChildCount(); i++) {
+        // Keep lightweight main tabs attached and toggle VISIBLE/GONE for instant switches.
+        // Release Settings (heavy view hierarchy) when leaving it, and drop cached app icon bitmaps
+        // when leaving Apps to keep RAM lower on 2 GB head units.
+        for (int i = viewContainer.getChildCount() - 1; i >= 0; i--) {
             View child = viewContainer.getChildAt(i);
-            int vis = (child == targetView) ? View.VISIBLE : View.GONE;
-            if (child.getVisibility() != vis) {
-                child.setVisibility(vis);
+            if (child == targetView) {
+                if (child.getVisibility() != View.VISIBLE) {
+                    child.setVisibility(View.VISIBLE);
+                }
+            } else if (child == viewSetup) {
+                viewContainer.removeViewAt(i);
+                viewSetup = null;
+                settingsViewCache.clear();
+            } else {
+                if (child == viewApps && appsAdapter != null) {
+                    appsAdapter.clearIconCache();
+                }
+                if (child.getVisibility() != View.GONE) {
+                    child.setVisibility(View.GONE);
+                }
             }
         }
         updateRailAppearance(activeRailBtn);

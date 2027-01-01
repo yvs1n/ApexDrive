@@ -18,8 +18,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
  */
 public final class MediaStateHolder {
 
-    /** Longest edge of the stored album art, in pixels. */
-    public static final int MAX_ART_SIZE = 512;
+    /** Longest edge of the stored album art, in pixels (art tiles are 248dp at 160 dpi). */
+    public static final int MAX_ART_SIZE = 256;
 
     public interface Listener {
         /** Called on the main thread. The snapshot is immutable; its art may be null. */
@@ -31,7 +31,7 @@ public final class MediaStateHolder {
         public final String artist;
         public final String album;
         public final boolean playing;
-        /** Scaled to at most 512x512. Shared with listeners: do NOT recycle it. May be null. */
+        /** Scaled to at most 256x256. Shared with listeners: do NOT recycle it. May be null. */
         public final Bitmap art;
         /** Package of the media session this came from, or null for vendor broadcasts. */
         public final String sourcePackage;

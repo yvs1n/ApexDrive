@@ -34,7 +34,7 @@ public class AppsGridAdapter extends BaseAdapter {
         void onAppClick(AppInfo app);
     }
 
-    private static final int MAX_ICON_CACHE_BYTES = 4 * 1024 * 1024;
+    private static final int MAX_ICON_CACHE_BYTES = 2 * 1024 * 1024;
     private static final int ICON_SIZE_DP = 72;
 
     private final Context appContext;
@@ -66,7 +66,7 @@ public class AppsGridAdapter extends BaseAdapter {
         this.iconExecutor = iconExecutor;
         float density = context.getResources().getDisplayMetrics().density;
         this.iconPx = Math.max(1, Math.round(ICON_SIZE_DP * density));
-        int budget = (int) Math.min(MAX_ICON_CACHE_BYTES, Math.max(512 * 1024L, Runtime.getRuntime().maxMemory() / 16L));
+        int budget = (int) Math.min(MAX_ICON_CACHE_BYTES, Math.max(512 * 1024L, Runtime.getRuntime().maxMemory() / 32L));
         this.iconCache = new LruCache<String, Bitmap>(budget) {
             @Override
             protected int sizeOf(String key, Bitmap value) {
