@@ -271,7 +271,11 @@ public class CarThermometerWatcher implements SensorEventListener {
                     acceptVehicleValue(c);
                 });
             };
-            TwBus.getInstance().addListener(twTempListener);
+            TwBus bus = TwBus.getInstance();
+            bus.addListener(twTempListener);
+            if (bus.isOpen()) {
+                bus.write(TwCarData.ID_OUTSIDE_TEMP & 0xFFFF, 0xff);
+            }
         }
 
         scheduleVehicleScan();
@@ -840,6 +844,9 @@ public class CarThermometerWatcher implements SensorEventListener {
                 // Polling is only a fallback: once the unit broadcasts, rely on that.
                 long sinceBroadcast = SystemClock.elapsedRealtime() - lastBroadcastAt;
                 if (lastBroadcastAt == 0 || sinceBroadcast > VEHICLE_MAX_AGE_MS) {
+                    if (TwCarData.isAvailable() && TwBus.getInstance().isOpen()) {
+                        TwBus.getInstance().write(TwCarData.ID_OUTSIDE_TEMP & 0xFFFF, 0xff);
+                    }
                     scheduleVehicleScan();
                 }
                 publish(); // lets a reading that has become stale drop out

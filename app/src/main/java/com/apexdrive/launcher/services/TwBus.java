@@ -102,6 +102,7 @@ public final class TwBus {
                 // Safe read-only startup queries matching com.tw.carinfoservice & com.tw.radio:
                 // verifies round-trip MCU/CAN communication and syncs CAN profile, state, and radio freq.
                 write(0x010a, 0xff, 0);
+                write(0x0508, 0xff); // Matches com.android.systemui StatusBar outside-temp query
                 write(0x050c, 0xff);
                 write(0x0204, 0xff);
                 write(0x0401, 0xff);
