@@ -4,6 +4,7 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.Message;
+import android.util.Log;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -31,6 +32,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  */
 public final class TopwayBtManager {
 
+    private static final String TAG = "ApexTwBt";
     public static final int BT_CHANNEL = 8;
     public static final int BT_BAUD = 115200;
     private static final String HANDLER_TAG = "apexdrive-bt";
@@ -211,6 +213,7 @@ public final class TopwayBtManager {
                 if (!(rc instanceof Integer) || ((Integer) rc) != 0) {
                     openOk = false;
                     status = "open(8,115200) returned " + rc;
+                    Log.w(TAG, status);
                     logEvent(status);
                     notifyListeners();
                     return;
@@ -226,6 +229,7 @@ public final class TopwayBtManager {
                 Throwable cause = t.getCause() != null ? t.getCause() : t;
                 openOk = false;
                 status = "failed: " + cause.getClass().getSimpleName() + ": " + cause.getMessage();
+                Log.w(TAG, status, cause);
                 logEvent(status);
                 notifyListeners();
             }
@@ -472,7 +476,9 @@ public final class TopwayBtManager {
         if (m == null) return;
         try {
             m.invoke(inst, what);
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            Log.w(TAG, "write1 failed for 0x" + Integer.toHexString(what), t);
+        }
     }
 
     private void write2(int what, int arg1) {
@@ -482,7 +488,9 @@ public final class TopwayBtManager {
         if (m == null) return;
         try {
             m.invoke(inst, what, arg1);
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            Log.w(TAG, "write2 failed for 0x" + Integer.toHexString(what), t);
+        }
     }
 
     private void write5(int what, int arg1, int arg2, Object obj3, Object obj4) {
@@ -493,13 +501,17 @@ public final class TopwayBtManager {
             try {
                 m.invoke(inst, what, arg1, arg2, obj3, obj4);
                 return;
-            } catch (Throwable ignored) {}
+            } catch (Throwable t) {
+                Log.w(TAG, "write5 failed for 0x" + Integer.toHexString(what), t);
+            }
         }
         Method m4 = cachedWriteMethod(4);
         if (m4 != null) {
             try {
                 m4.invoke(inst, what, arg1, arg2, obj3);
-            } catch (Throwable ignored) {}
+            } catch (Throwable t) {
+                Log.w(TAG, "write4 failed for 0x" + Integer.toHexString(what), t);
+            }
         }
     }
 
