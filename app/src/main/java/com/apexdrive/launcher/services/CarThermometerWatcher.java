@@ -254,7 +254,13 @@ public class CarThermometerWatcher implements SensorEventListener {
             twTempListener = (id, arg1, arg2, obj) -> {
                 if (stopped || id != (TwCarData.ID_OUTSIDE_TEMP & 0xFFFF)) return;
                 final float c = TwCarData.parseOutsideTempCelsius(obj);
-                if (Float.isNaN(c)) return;
+                final String rawDesc = "TWUtil 0x0508 arg1=" + arg1 + " arg2=" + arg2 + " " + TwCarData.describe(obj);
+                if (Float.isNaN(c)) {
+                    pollHandler.post(() -> {
+                        if (!stopped) note(rawDesc + " (ignored)");
+                    });
+                    return;
+                }
                 vehicleBroadcastGen.incrementAndGet();
                 pollHandler.post(() -> {
                     if (stopped) return;
