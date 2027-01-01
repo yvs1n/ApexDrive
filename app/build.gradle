@@ -7,7 +7,10 @@ android {
     compileSdk 33
 
     defaultConfig {
-        applicationId "com.apexdrive.launcher"
+        def appIdOverride = System.getenv("APPLICATION_ID")
+        applicationId (appIdOverride != null && !appIdOverride.isEmpty() ? appIdOverride : "com.apexdrive.launcher")
+        def appLabelOverride = System.getenv("APP_LABEL")
+        manifestPlaceholders = [appLabel: (appLabelOverride != null && !appLabelOverride.isEmpty() ? appLabelOverride : "@string/app_name")]
         minSdk 21
         targetSdk 28
         // CI passes VERSION_CODE (the run number) so every build is newer than the last.

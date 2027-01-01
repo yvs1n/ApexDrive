@@ -25,3 +25,6 @@ build.log
 
 # Local performance baseline APKs (never commit binaries)
 perf-baseline/
+
+# Local USB side-by-side test APKs (never commit binaries)
+usb-apks/
