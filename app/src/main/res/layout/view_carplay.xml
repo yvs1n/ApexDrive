@@ -178,70 +178,79 @@
     </LinearLayout>
 
     <!-- Other phones -->
-    <FrameLayout
+    <LinearLayout
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="328"
         android:layout_marginStart="@dimen/ad_tile_gap"
+        android:orientation="vertical"
         android:padding="@dimen/ad_tile_padding"
         android:elevation="2dp"
         android:background="@drawable/ad_bg_tile">
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_gravity="top"
-            android:orientation="vertical">
+        <TextView
+            style="@style/Widget.ApexDrive.TileHeader"
+            android:text="Other phones" />
 
-            <TextView
-                style="@style/Widget.ApexDrive.TileHeader"
-                android:text="Other phones" />
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:scrollbars="none"
+            android:overScrollMode="ifContentScrolls">
 
             <LinearLayout
-                android:id="@+id/llOtherPhones"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical" />
-
-            <LinearLayout
-                android:id="@+id/rowPairPhone"
-                style="@style/Widget.ApexDrive.Row"
-                android:layout_marginTop="12dp"
-                android:clickable="true"
-                android:focusable="true">
-
-                <ImageView
-                    android:id="@+id/ivPairIcon"
-                    style="@style/Widget.ApexDrive.RowIcon"
-                    android:src="@drawable/ic_sym_add" />
+                android:orientation="vertical"
+                android:paddingBottom="8dp">
 
                 <LinearLayout
-                    android:layout_width="0dp"
+                    android:id="@+id/llOtherPhones"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
+                    android:orientation="vertical" />
 
-                    <TextView
-                        android:id="@+id/tvPairTitle"
-                        style="@style/Widget.ApexDrive.RowTitle"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="Pair a phone" />
+                <LinearLayout
+                    android:id="@+id/rowPairPhone"
+                    style="@style/Widget.ApexDrive.Row"
+                    android:layout_marginTop="12dp"
+                    android:clickable="true"
+                    android:focusable="true">
 
-                    <TextView
-                        android:id="@+id/tvPairDetail"
-                        style="@style/Widget.ApexDrive.RowDetail"
-                        android:layout_width="match_parent"
+                    <ImageView
+                        android:id="@+id/ivPairIcon"
+                        style="@style/Widget.ApexDrive.RowIcon"
+                        android:src="@drawable/ic_sym_add" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:text="About 1 minute" />
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/tvPairTitle"
+                            style="@style/Widget.ApexDrive.RowTitle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Pair a phone" />
+
+                        <TextView
+                            android:id="@+id/tvPairDetail"
+                            style="@style/Widget.ApexDrive.RowDetail"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="About 1 minute" />
+                    </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
-        </LinearLayout>
+        </ScrollView>
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="bottom"
+            android:layout_marginTop="8dp"
             android:orientation="vertical">
 
             <TextView
@@ -259,5 +268,5 @@
                 android:gravity="start|center_vertical"
                 android:text="Show steps" />
         </LinearLayout>
-    </FrameLayout>
+    </LinearLayout>
 </LinearLayout>
