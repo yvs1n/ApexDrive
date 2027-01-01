@@ -1486,7 +1486,10 @@ public class MainActivity extends AppCompatActivity {
         if (!enabled) {
             detail.setText("Off · tap to enable ApexDrive AC climate HUD");
         } else if (permitted) {
-            detail.setText("Active over all apps (including CarPlay)");
+            String err = AcOverlayService.getLastError();
+            detail.setText(err.isEmpty()
+                    ? "Active over all apps (including CarPlay)"
+                    : "Overlay issue: " + err);
         } else {
             detail.setText("In ApexDrive only · tap to allow over CarPlay & all apps");
         }
@@ -1600,10 +1603,13 @@ public class MainActivity extends AppCompatActivity {
                     zip = HeadUnitReport.exportVendorApps(app, export);
                 }
                 twSection = "\n== Car data (TWUtil) ==\n" + capture
+                        + AcOverlayService.getDiagnostics(app)
                         + "\n== Vendor apps exported ==\n"
                         + (zip != null ? zip.getAbsolutePath() + "\n" : "nothing exported\n") + export;
             } else if (TwCarData.isAvailable()) {
-                twSection = "\n== Car data (TWUtil session) ==\n" + com.apexdrive.launcher.services.TwBus.getInstance().getSessionSummary();
+                twSection = "\n== Car data (TWUtil session) ==\n"
+                        + com.apexdrive.launcher.services.TwBus.getInstance().getSessionSummary()
+                        + AcOverlayService.getDiagnostics(app);
             }
             final String report = twSection + HeadUnitReport.build(app, bt, temp);
             final java.io.File file = HeadUnitReport.save(app, report);

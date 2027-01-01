@@ -15,6 +15,7 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.provider.Settings;
 import android.util.DisplayMetrics;
+import android.util.Log;
 import android.view.ContextThemeWrapper;
 import android.view.Gravity;
 import android.view.LayoutInflater;
@@ -43,11 +44,15 @@ public final class AcOverlayService extends Service {
             R.id.acFanBar1, R.id.acFanBar2, R.id.acFanBar3, R.id.acFanBar4,
             R.id.acFanBar5, R.id.acFanBar6, R.id.acFanBar7, R.id.acFanBar8
     };
+    private static final String TAG = "ApexAcHud";
     private static final String CHANNEL_ID = "apexdrive_ac_hud";
     private static final int NOTIFICATION_ID = 5609;
     private static final long AUTO_HIDE_MS = 3200L;
 
     private static volatile boolean sRunning = false;
+    private static volatile boolean sAttachFailed = false;
+    private static volatile int sFramesSeen = 0;
+    private static volatile String sLastError = "";
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private WindowManager windowManager;
@@ -70,11 +75,42 @@ public final class AcOverlayService extends Service {
     }
 
     public static boolean isActiveOverAllApps(Context context) {
-        return sRunning && canDrawOverlays(context);
+        return sRunning && !sAttachFailed && canDrawOverlays(context);
+    }
+
+    public static String getLastError() {
+        return sLastError;
+    }
+
+    public static String getDiagnostics(Context context) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("AcOverlayService: running=").append(sRunning)
+                .append(" canDrawOverlays=").append(canDrawOverlays(context))
+                .append(" twAvailable=").append(TwCarData.isAvailable())
+                .append(" attachFailed=").append(sAttachFailed)
+                .append(" frames0x0509=").append(sFramesSeen);
+        if (context != null) {
+            sb.append(" enabled=").append(new PreferenceHelper(context).isAcHudEnabled());
+        }
+        if (!sLastError.isEmpty()) {
+            sb.append(" lastError=").append(sLastError);
+        }
+        sb.append('\n');
+        return sb.toString();
     }
 
     public static void start(Context context) {
-        if (context == null || !TwCarData.isAvailable() || !canDrawOverlays(context)) return;
+        if (context == null) return;
+        if (!TwCarData.isAvailable()) {
+            sLastError = "TWUtil unavailable";
+            Log.w(TAG, "skip start: TWUtil unavailable");
+            return;
+        }
+        if (!canDrawOverlays(context)) {
+            sLastError = "SYSTEM_ALERT_WINDOW not granted";
+            Log.w(TAG, "skip start: overlay permission not granted");
+            return;
+        }
         PreferenceHelper prefs = new PreferenceHelper(context);
         if (!prefs.isAcHudEnabled()) return;
         Intent intent = new Intent(context.getApplicationContext(), AcOverlayService.class);
@@ -84,7 +120,10 @@ public final class AcOverlayService extends Service {
             } else {
                 context.getApplicationContext().startService(intent);
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            sLastError = "startService: " + t.getClass().getSimpleName() + ": " + t.getMessage();
+            Log.w(TAG, "startService failed", t);
+        }
     }
 
     public static void stop(Context context) {
@@ -116,6 +155,8 @@ public final class AcOverlayService extends Service {
         super.onCreate();
         prefHelper = new PreferenceHelper(this);
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
+        sAttachFailed = false;
+        sLastError = "";
         startForegroundSilent();
         sRunning = true;
 
@@ -123,6 +164,7 @@ public final class AcOverlayService extends Service {
             if (id != SantaFeAcDecoder.ID_CAN_AC) return;
             final SantaFeAcDecoder.AcState state = SantaFeAcDecoder.decode(obj);
             if (state == null) return;
+            sFramesSeen++;
             mainHandler.post(() -> onAcState(state));
         };
         TwBus.getInstance().addListener(busListener);
@@ -182,7 +224,10 @@ public final class AcOverlayService extends Service {
                     .setOngoing(true)
                     .build();
             startForeground(NOTIFICATION_ID, n);
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            sLastError = "startForeground: " + t.getClass().getSimpleName() + ": " + t.getMessage();
+            Log.w(TAG, "startForeground failed", t);
+        }
     }
 
     private void onAcState(SantaFeAcDecoder.AcState state) {
@@ -287,9 +332,14 @@ public final class AcOverlayService extends Service {
                 hudView.setTranslationY(dp(20));
                 windowManager.addView(hudView, lp);
                 attached = true;
+                sAttachFailed = false;
+                if (sLastError.startsWith("addView:")) sLastError = "";
                 hudView.animate().alpha(1f).translationY(0f).setDuration(160L).start();
             } catch (Throwable t) {
                 attached = false;
+                sAttachFailed = true;
+                sLastError = "addView: " + t.getClass().getSimpleName() + ": " + t.getMessage();
+                Log.w(TAG, "windowManager.addView failed", t);
                 return;
             }
         } else {
