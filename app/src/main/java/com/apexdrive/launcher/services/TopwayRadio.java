@@ -34,10 +34,15 @@ public final class TopwayRadio {
     public static final int FM_MIN_10KHZ = 8750;
     public static final int FM_MAX_10KHZ = 10800;
 
+    public enum FocusAction {
+        NONE, PAUSE_TRANSIENT, RESUME_TRANSIENT, STOP_PERMANENT
+    }
+
     public interface Listener {
         void onFrequencyChanged(int freq10kHz, String formattedMhz);
         void onRdsStationChanged(String stationName);
         void onFocusLost();
+        void onTransientPauseChanged(boolean paused);
     }
 
     public static final class StatePacket {
@@ -55,7 +60,28 @@ public final class TopwayRadio {
     private volatile int lastFreq10kHz = FM_MIN_10KHZ;
     private volatile boolean hasHardwareFreq = false;
     private volatile String lastRds = "";
+    private volatile boolean activePlayback = false;
+    private volatile boolean pausedByTransientFocus = false;
     private AudioManager.OnAudioFocusChangeListener focusListener;
+
+    /**
+     * Pure audio-focus transition rule: transient interruptions (reversing chimes, parking
+     * sensors, nav voice prompts) pause the MCU gate briefly and resume automatically on
+     * {@code AUDIOFOCUS_GAIN}; ducking leaves FM running; permanent loss stops FM cleanly.
+     */
+    public static FocusAction classifyFocusChange(int focusChange, boolean pausedByTransient) {
+        switch (focusChange) {
+            case AudioManager.AUDIOFOCUS_LOSS_TRANSIENT:
+                return FocusAction.PAUSE_TRANSIENT;
+            case AudioManager.AUDIOFOCUS_GAIN:
+                return pausedByTransient ? FocusAction.RESUME_TRANSIENT : FocusAction.NONE;
+            case AudioManager.AUDIOFOCUS_LOSS:
+                return FocusAction.STOP_PERMANENT;
+            case AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK:
+            default:
+                return FocusAction.NONE;
+        }
+    }
 
     public TopwayRadio(Listener listener) {
         this.listener = listener;
@@ -175,45 +201,79 @@ public final class TopwayRadio {
     public boolean play(Context context, int freq10kHz) {
         if (!isAvailable()) return false;
         if (context != null) {
+            // Pause competing BT/Android sessions so they yield cleanly before FM opens.
+            MediaSyncService.pauseAllMedia(context);
             try {
                 AudioManager am = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
                 if (am != null) {
                     if (focusListener == null) {
-                        focusListener = change -> {
-                            if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
-                                if (listener != null) listener.onFocusLost();
-                            }
-                        };
+                        focusListener = change -> handleFocusChange(change);
                     }
-                    if (am.requestAudioFocus(focusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
-                            != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return false;
+                    // Request Android audio focus best-effort; on Topway T3L the MCU audio mux
+                    // can switch to FM even when CarPlay/ZLink refuses to yield Android focus.
+                    am.requestAudioFocus(focusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
                 }
-            } catch (RuntimeException failure) { return false; }
+            } catch (RuntimeException ignored) {}
         }
         TwBus bus = TwBus.getInstance();
-        bus.ensureStarted();
+        bus.awaitOpen(250L);
         int muxRc = bus.write(ID_AUDIO_MUX, 1);
-        if (muxRc < 0 || bus.write(ID_AUDIO_GATE, AUDIO_GATE_CMD, 1) < 0) {
-            pause(context);
+        if (muxRc < 0) {
             return false;
         }
+        // Best-effort MCU gate unmute: some firmware builds return <0 on 0x9e11 even when
+        // 0x9e00 already switched the hardware mux, so never abort/mute on gate return code.
+        bus.write(ID_AUDIO_GATE, AUDIO_GATE_CMD, 1);
         bus.write(ID_RADIO_BAND, 0);
         bus.write(ID_RADIO_STATE, 0xff);
         bus.write(ID_RADIO_RDS, 0xff);
+        activePlayback = true;
+        pausedByTransientFocus = false;
         // Match com.tw.radio.RadioActivity.onResume(): only send 0x0402 on explicit tune(),
         // never override the tuner IC's current frequency with a stale cached value on play().
         if (isValidFmTenKhz(freq10kHz) && !hasHardwareFreq) {
             lastFreq10kHz = freq10kHz;
         }
-        return muxRc >= 0;
+        return true;
+    }
+
+    private void handleFocusChange(int change) {
+        if (!activePlayback) return;
+        FocusAction action = classifyFocusChange(change, pausedByTransientFocus);
+        TwBus bus = TwBus.getInstance();
+        switch (action) {
+            case PAUSE_TRANSIENT:
+                pausedByTransientFocus = true;
+                bus.write(ID_AUDIO_GATE, AUDIO_GATE_CMD, 0x81);
+                bus.write(ID_AUDIO_MUX, 0x81);
+                if (listener != null) listener.onTransientPauseChanged(true);
+                break;
+            case RESUME_TRANSIENT:
+                pausedByTransientFocus = false;
+                bus.write(ID_AUDIO_MUX, 1);
+                bus.write(ID_AUDIO_GATE, AUDIO_GATE_CMD, 1);
+                bus.write(ID_RADIO_STATE, 0xff);
+                if (listener != null) listener.onTransientPauseChanged(false);
+                break;
+            case STOP_PERMANENT:
+                pausedByTransientFocus = false;
+                activePlayback = false;
+                if (listener != null) listener.onFocusLost();
+                break;
+            case NONE:
+            default:
+                break;
+        }
     }
 
     /** Releases hardware FM audio gate & mux (matches {@code com.tw.radio.RadioActivity.onPause()}). */
     @SuppressWarnings("deprecation")
     public boolean pause(Context context) {
+        activePlayback = false;
+        pausedByTransientFocus = false;
         if (!isAvailable()) return false;
         TwBus bus = TwBus.getInstance();
-        int gate = bus.write(ID_AUDIO_GATE, AUDIO_GATE_CMD, 0x81);
+        bus.write(ID_AUDIO_GATE, AUDIO_GATE_CMD, 0x81);
         int rc = bus.write(ID_AUDIO_MUX, 0x81);
         if (context != null && focusListener != null) {
             try {
@@ -221,7 +281,7 @@ public final class TopwayRadio {
                 if (am != null) am.abandonAudioFocus(focusListener);
             } catch (Exception ignored) {}
         }
-        return gate >= 0 && rc >= 0;
+        return rc >= 0;
     }
 
     /** Tunes directly to a frequency in 10 kHz units (e.g. 10440 for 104.4 MHz). */

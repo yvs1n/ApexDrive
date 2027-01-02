@@ -2,87 +2,143 @@ package com.apexdrive.launcher;
 
 import android.content.Context;
 import android.util.AttributeSet;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** Keep one hierarchy so a size change never restarts a trip or a phone session. */
+/**
+ * Edge-to-edge OEM shell frame tuned for 1024x600 first (52dp top bar, 480dp canvas, 68dp bottom dock),
+ * adapting cleanly to compact, portrait, and ultrawide windows without restarting activities.
+ */
 public final class LauncherFrame extends FrameLayout {
     private int lastWidth, lastHeight;
-    public LauncherFrame(Context context, AttributeSet attrs) { super(context, attrs); }
 
-    private int px(int dp) { return Math.round(dp * getResources().getDisplayMetrics().density); }
+    public LauncherFrame(Context context, AttributeSet attrs) {
+        super(context, attrs);
+    }
 
-    @Override protected void onMeasure(int widthSpec, int heightSpec) {
+    private int px(int dp) {
+        return Math.round(dp * getResources().getDisplayMetrics().density);
+    }
+
+    @Override
+    protected void onMeasure(int widthSpec, int heightSpec) {
         int w = MeasureSpec.getSize(widthSpec), h = MeasureSpec.getSize(heightSpec);
         if (w != lastWidth || h != lastHeight) {
             lastWidth = w;
             lastHeight = h;
-            fit(Math.round(w / getResources().getDisplayMetrics().density),
-                    Math.round(h / getResources().getDisplayMetrics().density));
+            float d = getResources().getDisplayMetrics().density;
+            fit(Math.round(w / d), Math.round(h / d));
         }
         super.onMeasure(widthSpec, heightSpec);
     }
 
     private void fit(int w, int h) {
         boolean bottom = WindowFit.bottomRail(w, h);
-        boolean compact = w < 960 || h < 520;
-        int pad = compact ? 4 : 8;
-        int railSize = bottom ? 72 : compact ? 72 : 96;
+        boolean horizItems = WindowFit.horizontalDockItems(w, h);
+        int barH = h < 440 ? 44 : 52;
+        int dockSize = bottom ? (h < 440 ? 56 : 68) : 96;
+
         LinearLayout rail = findViewById(R.id.driverRail);
-        LayoutParams bounds = (LayoutParams) rail.getLayoutParams();
-        bounds.gravity = Gravity.START | Gravity.BOTTOM;
-        bounds.width = bottom ? -1 : px(railSize);
-        bounds.height = bottom ? px(railSize) : -1;
-        bounds.setMargins(px(pad), px(pad), px(pad), px(pad));
+        LayoutParams railLp = (LayoutParams) rail.getLayoutParams();
+        railLp.gravity = bottom ? Gravity.BOTTOM : Gravity.START;
+        railLp.width = bottom ? LayoutParams.MATCH_PARENT : px(dockSize);
+        railLp.height = bottom ? px(dockSize) : LayoutParams.MATCH_PARENT;
+        railLp.setMargins(0, 0, 0, 0);
         rail.setOrientation(bottom ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
-        rail.setPadding(px(pad), px(pad), px(pad), px(pad));
+
         for (int i = 0; i < rail.getChildCount(); i++) {
-            View item = rail.getChildAt(i);
+            View child = rail.getChildAt(i);
+            if (!(child instanceof LinearLayout)) continue;
+            LinearLayout item = (LinearLayout) child;
             LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) item.getLayoutParams();
-            if (!(item instanceof LinearLayout)) {
-                item.setVisibility(bottom ? GONE : VISIBLE);
-                continue;
+            lp.width = bottom ? 0 : LayoutParams.MATCH_PARENT;
+            lp.height = bottom ? LayoutParams.MATCH_PARENT : 0;
+            lp.weight = 1f;
+            item.setOrientation(horizItems ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+
+            View icon = item.getChildAt(0);
+            int iconDp = horizItems ? 24 : (w < 420 ? 20 : 24);
+            icon.getLayoutParams().width = px(iconDp);
+            icon.getLayoutParams().height = px(iconDp);
+
+            if (item.getChildCount() > 1 && item.getChildAt(1) instanceof TextView) {
+                TextView label = (TextView) item.getChildAt(1);
+                LinearLayout.LayoutParams tlp = (LinearLayout.LayoutParams) label.getLayoutParams();
+                tlp.setMarginStart(horizItems ? px(8) : 0);
+                tlp.topMargin = horizItems ? 0 : px(2);
+                tlp.resolveLayoutDirection(getLayoutDirection());
+                label.setTextSize(TypedValue.COMPLEX_UNIT_SP, horizItems ? 16f : (w < 420 ? 11f : 13f));
             }
-            lp.width = bottom ? 0 : -1;
-            lp.height = bottom ? -1 : px(Math.min(76, (h - 4 * pad - 16) / 6));
-            lp.weight = bottom ? 1 : 0;
-            lp.topMargin = !bottom && i > 0 && i < 5 ? px(4) : 0;
-            View icon = ((LinearLayout) item).getChildAt(0);
-            icon.getLayoutParams().width = icon.getLayoutParams().height = px(h < 395 && !bottom ? 22 : 32);
         }
-        int start = bottom ? pad : railSize + 3 * pad;
-        LayoutParams body = (LayoutParams) findViewById(R.id.viewContainer).getLayoutParams();
-        body.setMarginStart(px(start));
-        body.setMarginEnd(px(pad));
-        body.topMargin = px(52 + pad * 2 + (compact ? 0 : 4));
-        body.bottomMargin = px(bottom ? railSize + pad * 2 : pad);
-        LinearLayout bar = findViewById(R.id.headerBar);
-        LayoutParams header = (LayoutParams) bar.getLayoutParams();
-        header.setMarginStart(px(start));
-        header.setMarginEnd(px(pad));
-        header.topMargin = px(pad);
-        int available = w - start - pad;
-        int inset = px(available < 540 ? 6 : 24);
-        bar.setPadding(inset, 0, inset, 0);
-        header.resolveLayoutDirection(getLayoutDirection());
-        body.resolveLayoutDirection(getLayoutDirection());
+
+        int start = bottom ? 0 : dockSize + 1;
+        View header = findViewById(R.id.headerBar);
+        LayoutParams headerLp = (LayoutParams) header.getLayoutParams();
+        headerLp.height = px(barH);
+        headerLp.setMarginStart(px(start));
+        headerLp.resolveLayoutDirection(getLayoutDirection());
+        int hPad = px(w < 540 ? 10 : 20);
+        header.setPadding(hPad, 0, hPad, 0);
+
+        View headerDiv = findViewById(R.id.headerDivider);
+        if (headerDiv != null) {
+            LayoutParams hdl = (LayoutParams) headerDiv.getLayoutParams();
+            hdl.topMargin = px(barH);
+            hdl.setMarginStart(px(start));
+            hdl.resolveLayoutDirection(getLayoutDirection());
+        }
+
+        View railDiv = findViewById(R.id.railDivider);
+        if (railDiv != null) {
+            LayoutParams rdl = (LayoutParams) railDiv.getLayoutParams();
+            rdl.gravity = bottom ? Gravity.BOTTOM : Gravity.START;
+            rdl.width = bottom ? LayoutParams.MATCH_PARENT : px(1);
+            rdl.height = bottom ? px(1) : LayoutParams.MATCH_PARENT;
+            rdl.setMarginStart(bottom ? 0 : px(dockSize));
+            rdl.bottomMargin = bottom ? px(dockSize) : 0;
+            rdl.resolveLayoutDirection(getLayoutDirection());
+        }
+
+        LayoutParams bodyLp = (LayoutParams) findViewById(R.id.viewContainer).getLayoutParams();
+        bodyLp.setMarginStart(px(start));
+        bodyLp.setMarginEnd(0);
+        bodyLp.topMargin = px(barH + 1);
+        bodyLp.bottomMargin = bottom ? px(dockSize + 1) : 0;
+        bodyLp.resolveLayoutDirection(getLayoutDirection());
+
+        int available = w - start;
+        View brandName = findViewById(R.id.tvBrandName);
+        if (brandName != null) brandName.setVisibility(available < 700 ? GONE : VISIBLE);
+
         TextView weather = findViewById(R.id.tvWeatherText);
-        weather.setHorizontallyScrolling(true);
-        weather.setMaxLines(1);
-        weather.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        weather.setMaxWidth(px(available < 540 ? 86 : available < 670 ? 125 : 240));
+        if (weather != null) {
+            weather.setMaxWidth(px(available < 540 ? 64 : available < 760 ? 78 : 220));
+            Object fullObj = weather.getTag();
+            if (fullObj instanceof String) {
+                String full = (String) fullObj;
+                if (!full.isEmpty()) {
+                    weather.setText(available < 760 ? full.split(" · ", 2)[0] : full);
+                }
+            }
+        }
+
+        View gpsText = findViewById(R.id.tvGps);
+        if (gpsText != null) gpsText.setVisibility(available < 420 ? GONE : VISIBLE);
+
         TextView phone = findViewById(R.id.tvHeaderBluetooth);
-        int phoneMax = available < 540 ? 0 : Math.min(220, available - 470);
-        phone.setMaxWidth(px(phoneMax));
-        phone.setVisibility(phoneMax == 0 ? GONE : VISIBLE);
-        findViewById(R.id.pillHeaderBluetooth).setMinimumWidth(px(48));
-        findViewById(R.id.tvGps).setVisibility(available < 410 ? GONE : VISIBLE);
+        if (phone != null) {
+            int phoneMax = available < 540 ? 0 : Math.min(168, Math.max(88, available - 490));
+            phone.setMaxWidth(px(phoneMax));
+            phone.setVisibility(phoneMax == 0 ? GONE : VISIBLE);
+        }
+
         TextView clock = findViewById(R.id.tvClock);
-        clock.setSingleLine();
-        androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
-                clock, 14, 32, 1, android.util.TypedValue.COMPLEX_UNIT_DIP);
+        if (clock != null) {
+            clock.setTextSize(TypedValue.COMPLEX_UNIT_SP, available < 420 ? 18f : (barH < 52 ? 20f : 24f));
+        }
     }
 }

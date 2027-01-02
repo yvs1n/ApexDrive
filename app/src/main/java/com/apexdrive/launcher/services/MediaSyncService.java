@@ -403,6 +403,16 @@ public class MediaSyncService extends NotificationListenerService {
         } catch (Exception ignored) {}
     }
 
+    /** Explicitly starts playback on Topway's com.tw.bt A2DP bridge. */
+    public static void playTopwayBtMusic(Context context) {
+        sendTopwayBtMusicCmd(context, TW_BTMUSIC_CMD_PLAY);
+    }
+
+    /** Explicitly pauses playback on Topway's com.tw.bt A2DP bridge. */
+    public static void pauseTopwayBtMusic(Context context) {
+        sendTopwayBtMusicCmd(context, TW_BTMUSIC_CMD_PAUSE);
+    }
+
     private static void sendTopwayBtMusicCmd(Context context, int action) {
         if (context == null || !TwCarData.isAvailable()) return;
         try {

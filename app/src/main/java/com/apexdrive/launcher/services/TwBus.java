@@ -11,6 +11,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Single process-wide {@code android.tw.john.TWUtil} hub.
@@ -46,6 +48,7 @@ public final class TwBus {
     private volatile boolean started;
     private volatile boolean openOk;
     private volatile String status = "not started";
+    private final CountDownLatch openLatch = new CountDownLatch(1);
 
     private TwBus() {}
 
@@ -66,6 +69,7 @@ public final class TwBus {
         if (started) return;
         if (!TwCarData.isAvailable()) {
             status = "TWUtil class not available";
+            openLatch.countDown();
             return;
         }
         started = true;
@@ -110,8 +114,22 @@ public final class TwBus {
                 Throwable cause = t.getCause() != null ? t.getCause() : t;
                 openOk = false;
                 status = "failed: " + cause.getClass().getSimpleName() + ": " + cause.getMessage();
+            } finally {
+                openLatch.countDown();
             }
         });
+    }
+
+    /** Waits briefly for the async startup open() to finish before a user-triggered write. */
+    public boolean awaitOpen(long timeoutMs) {
+        if (openOk) return true;
+        ensureStarted();
+        try {
+            openLatch.await(Math.max(0L, timeoutMs), TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        return openOk;
     }
 
     public void addListener(Listener listener) {

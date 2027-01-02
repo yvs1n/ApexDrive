@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Rail items: five places plus Settings. Selected state is set from MainActivity.updateRailAppearance. -->
-<merge xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto">
+<!-- 6 equal-width OEM dock items (horizontal icon + label on 1024x600; stacked on narrow portrait/ultrawide rail). -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
 
     <LinearLayout
         android:id="@+id/railBtnDash"
-        android:layout_width="80dp"
-        android:layout_height="76dp"
-        android:orientation="vertical"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:orientation="horizontal"
         android:gravity="center"
         android:background="@drawable/ad_bg_rail_item"
         android:clickable="true"
@@ -16,74 +16,30 @@
 
         <ImageView
             android:id="@+id/ivDashIcon"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
             android:src="@drawable/ic_sym_home"
             android:importantForAccessibility="no" />
 
         <TextView
             android:id="@+id/tvDashLabel"
-            style="@style/TextAppearance.ApexDrive.Caption"
-            android:layout_width="match_parent"
-            android:layout_height="24dp"
-            android:layout_marginTop="2dp"
-            android:paddingStart="2dp"
-            android:paddingEnd="2dp"
-            android:gravity="center"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:fontFamily="@font/atkinson_next_medium"
+            android:textSize="16sp"
             android:maxLines="1"
-            app:autoSizeTextType="uniform"
-            app:autoSizeMinTextSize="12dp"
-            app:autoSizeMaxTextSize="20dp"
-            app:autoSizeStepGranularity="1dp"
-            android:textColor="@color/ad_label_1"
+            android:textColor="@color/ad_label_2"
             android:importantForAccessibility="no"
             android:text="@string/ad_home" />
     </LinearLayout>
 
     <LinearLayout
-        android:id="@+id/railBtnCarPlay"
-        android:layout_width="80dp"
-        android:layout_height="76dp"
-        android:layout_marginTop="4dp"
-        android:orientation="vertical"
-        android:gravity="center"
-        android:background="@drawable/ad_bg_rail_item"
-        android:clickable="true"
-        android:focusable="true"
-        android:contentDescription="@string/ad_phone">
-
-        <ImageView
-            android:id="@+id/ivCarPlayIcon"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
-            android:src="@drawable/ic_sym_phone_iphone"
-            android:importantForAccessibility="no" />
-
-        <TextView
-            android:id="@+id/tvCarPlayLabel"
-            style="@style/TextAppearance.ApexDrive.Caption"
-            android:layout_width="match_parent"
-            android:layout_height="24dp"
-            android:layout_marginTop="2dp"
-            android:paddingStart="2dp"
-            android:paddingEnd="2dp"
-            android:gravity="center"
-            android:maxLines="1"
-            app:autoSizeTextType="uniform"
-            app:autoSizeMinTextSize="12dp"
-            app:autoSizeMaxTextSize="20dp"
-            app:autoSizeStepGranularity="1dp"
-            android:textColor="@color/ad_label_1"
-            android:importantForAccessibility="no"
-            android:text="@string/ad_phone" />
-    </LinearLayout>
-
-    <LinearLayout
         android:id="@+id/railBtnMaps"
-        android:layout_width="80dp"
-        android:layout_height="76dp"
-        android:layout_marginTop="4dp"
-        android:orientation="vertical"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:orientation="horizontal"
         android:gravity="center"
         android:background="@drawable/ad_bg_rail_item"
         android:clickable="true"
@@ -92,36 +48,30 @@
 
         <ImageView
             android:id="@+id/ivMapsIcon"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
             android:src="@drawable/ic_sym_map"
             android:importantForAccessibility="no" />
 
         <TextView
             android:id="@+id/tvMapsLabel"
-            style="@style/TextAppearance.ApexDrive.Caption"
-            android:layout_width="match_parent"
-            android:layout_height="24dp"
-            android:layout_marginTop="2dp"
-            android:paddingStart="2dp"
-            android:paddingEnd="2dp"
-            android:gravity="center"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:fontFamily="@font/atkinson_next_medium"
+            android:textSize="16sp"
             android:maxLines="1"
-            app:autoSizeTextType="uniform"
-            app:autoSizeMinTextSize="12dp"
-            app:autoSizeMaxTextSize="20dp"
-            app:autoSizeStepGranularity="1dp"
-            android:textColor="@color/ad_label_1"
+            android:textColor="@color/ad_label_2"
             android:importantForAccessibility="no"
             android:text="@string/ad_maps" />
     </LinearLayout>
 
     <LinearLayout
         android:id="@+id/railBtnAudio"
-        android:layout_width="80dp"
-        android:layout_height="76dp"
-        android:layout_marginTop="4dp"
-        android:orientation="vertical"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:orientation="horizontal"
         android:gravity="center"
         android:background="@drawable/ad_bg_rail_item"
         android:clickable="true"
@@ -130,36 +80,62 @@
 
         <ImageView
             android:id="@+id/ivAudioIcon"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
             android:src="@drawable/ic_sym_music_note"
             android:importantForAccessibility="no" />
 
         <TextView
             android:id="@+id/tvAudioLabel"
-            style="@style/TextAppearance.ApexDrive.Caption"
-            android:layout_width="match_parent"
-            android:layout_height="24dp"
-            android:layout_marginTop="2dp"
-            android:paddingStart="2dp"
-            android:paddingEnd="2dp"
-            android:gravity="center"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:fontFamily="@font/atkinson_next_medium"
+            android:textSize="16sp"
             android:maxLines="1"
-            app:autoSizeTextType="uniform"
-            app:autoSizeMinTextSize="12dp"
-            app:autoSizeMaxTextSize="20dp"
-            app:autoSizeStepGranularity="1dp"
-            android:textColor="@color/ad_label_1"
+            android:textColor="@color/ad_label_2"
             android:importantForAccessibility="no"
             android:text="@string/ad_audio" />
     </LinearLayout>
 
     <LinearLayout
+        android:id="@+id/railBtnCarPlay"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:orientation="horizontal"
+        android:gravity="center"
+        android:background="@drawable/ad_bg_rail_item"
+        android:clickable="true"
+        android:focusable="true"
+        android:contentDescription="@string/ad_phone">
+
+        <ImageView
+            android:id="@+id/ivCarPlayIcon"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:src="@drawable/ic_sym_phone_iphone"
+            android:importantForAccessibility="no" />
+
+        <TextView
+            android:id="@+id/tvCarPlayLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:fontFamily="@font/atkinson_next_medium"
+            android:textSize="16sp"
+            android:maxLines="1"
+            android:textColor="@color/ad_label_2"
+            android:importantForAccessibility="no"
+            android:text="@string/ad_phone" />
+    </LinearLayout>
+
+    <LinearLayout
         android:id="@+id/railBtnApps"
-        android:layout_width="80dp"
-        android:layout_height="76dp"
-        android:layout_marginTop="4dp"
-        android:orientation="vertical"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:orientation="horizontal"
         android:gravity="center"
         android:background="@drawable/ad_bg_rail_item"
         android:clickable="true"
@@ -168,40 +144,30 @@
 
         <ImageView
             android:id="@+id/ivAppsIcon"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
             android:src="@drawable/ic_sym_apps"
             android:importantForAccessibility="no" />
 
         <TextView
             android:id="@+id/tvAppsLabel"
-            style="@style/TextAppearance.ApexDrive.Caption"
-            android:layout_width="match_parent"
-            android:layout_height="24dp"
-            android:layout_marginTop="2dp"
-            android:paddingStart="2dp"
-            android:paddingEnd="2dp"
-            android:gravity="center"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:fontFamily="@font/atkinson_next_medium"
+            android:textSize="16sp"
             android:maxLines="1"
-            app:autoSizeTextType="uniform"
-            app:autoSizeMinTextSize="12dp"
-            app:autoSizeMaxTextSize="20dp"
-            app:autoSizeStepGranularity="1dp"
-            android:textColor="@color/ad_label_1"
+            android:textColor="@color/ad_label_2"
             android:importantForAccessibility="no"
             android:text="@string/ad_apps" />
     </LinearLayout>
 
-    <View
-        android:layout_width="1dp"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
-
     <LinearLayout
         android:id="@+id/railBtnSetup"
-        android:layout_width="80dp"
-        android:layout_height="76dp"
-        android:orientation="vertical"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:orientation="horizontal"
         android:gravity="center"
         android:background="@drawable/ad_bg_rail_item"
         android:clickable="true"
@@ -210,26 +176,20 @@
 
         <ImageView
             android:id="@+id/ivSetupIcon"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
             android:src="@drawable/ic_sym_settings"
             android:importantForAccessibility="no" />
 
         <TextView
             android:id="@+id/tvSetupLabel"
-            style="@style/TextAppearance.ApexDrive.Caption"
-            android:layout_width="match_parent"
-            android:layout_height="24dp"
-            android:layout_marginTop="2dp"
-            android:paddingStart="2dp"
-            android:paddingEnd="2dp"
-            android:gravity="center"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:fontFamily="@font/atkinson_next_medium"
+            android:textSize="16sp"
             android:maxLines="1"
-            app:autoSizeTextType="uniform"
-            app:autoSizeMinTextSize="12dp"
-            app:autoSizeMaxTextSize="20dp"
-            app:autoSizeStepGranularity="1dp"
-            android:textColor="@color/ad_label_1"
+            android:textColor="@color/ad_label_2"
             android:importantForAccessibility="no"
             android:text="@string/ad_settings" />
     </LinearLayout>

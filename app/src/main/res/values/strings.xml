@@ -109,7 +109,7 @@
     <string name="ad__f">°F</string>
     <string name="ad_24_hour_clock">24-hour clock</string>
     <string name="ad_ac_climate_popup_over_all_apps">AC climate popup (over all apps)</string>
-    <string name="ad_shows_climate_hud_over_carplay_and_all_apps">Shows climate HUD over CarPlay and all apps</string>
+    <string name="ad_shows_climate_hud_over_carplay_and_all_apps">Enable only if factory AC popup is off in Car Settings</string>
     <string name="ad_factory_settings">Factory settings</string>
     <string name="ad_head_unit_setup_change_with_care">Head unit setup. Change with care</string>
     <string name="ad_android_settings">Android settings</string>
@@ -159,6 +159,20 @@
     <string name="ad_back_to_the_standard_look">Back to the standard look</string>
     <string name="clock_sample">12:45</string>
     <string name="no_reading">–</string>
+    <string name="zero_reading">0</string>
     <string name="freq_default">87.5</string>
     <string name="speed_sample">48</string>
+    <string name="ad_brand_upper">APEXDRIVE</string>
+    <string name="ad_trip_a_upper">TRIP A</string>
+    <string name="ad_trip_0_0_km_short">0.0 km</string>
+    <string name="ad_drive_time_upper">DRIVE TIME</string>
+    <string name="ad_tap_to_reset">Tap to reset</string>
+    <string name="ad_navigation_upper">NAVIGATION</string>
+    <string name="ad_media_upper">MEDIA</string>
+    <string name="ad_phone_upper">PHONE</string>
+    <string name="ad_test_disable_factory_ac">Test: Disable factory AC popup</string>
+    <string name="ad_test_disable_factory_ac_detail">Inspect Topway AC overlay permission, Car Settings &amp; system keys</string>
+    <string name="ad_phone_audio_upper">Phone audio</string>
+    <string name="ad_bluetooth_audio">Bluetooth Audio</string>
+    <string name="ad_carplay_audio">CarPlay Audio</string>
 </resources>

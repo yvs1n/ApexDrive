@@ -4,27 +4,36 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class WindowFitTest {
-    @Test public void preservesBaseline() {
-        assertFalse(WindowFit.bottomRail(1024, 600));
-        assertEquals(5, WindowFit.columns(896));
-        assertEquals(248, WindowFit.rowHeight(520, 2, 24));
+    @Test public void preserves1024x600CockpitDefaults() {
+        assertTrue(WindowFit.bottomRail(1024, 600));
+        assertTrue(WindowFit.horizontalDockItems(1024, 600));
+        assertFalse(WindowFit.stack(1024, 600));
+        assertEquals(5, WindowFit.columns(1024));
     }
 
-    @Test public void narrowAndShortWindowsKeepUsableRows() {
-        assertTrue(WindowFit.bottomRail(360, 640));
-        assertTrue(WindowFit.stack(352, 500));
-        assertEquals(222, WindowFit.rowHeight(500, 4, 12));
-        assertEquals(2, WindowFit.columns(352));
-        assertFalse(WindowFit.stack(712, 416));
-        assertEquals(202, WindowFit.rowHeight(416, 2, 12));
+    @Test public void narrowCompactAndPortraitAdaptCleanly() {
+        assertTrue(WindowFit.bottomRail(800, 480));
+        assertTrue(WindowFit.horizontalDockItems(800, 480));
+        assertFalse(WindowFit.stack(800, 480));
+
         assertTrue(WindowFit.bottomRail(720, 1200));
-        assertTrue(WindowFit.stack(712, 1060));
-        assertFalse(WindowFit.bottomRail(800, 480));
+        assertTrue(WindowFit.horizontalDockItems(720, 1200));
+        assertTrue(WindowFit.stack(720, 1200));
+
+        assertTrue(WindowFit.bottomRail(600, 1024));
+        assertFalse(WindowFit.horizontalDockItems(600, 1024));
+        assertTrue(WindowFit.stack(600, 1024));
+
+        assertTrue(WindowFit.bottomRail(360, 640));
+        assertFalse(WindowFit.horizontalDockItems(360, 640));
+        assertTrue(WindowFit.stack(360, 640));
+        assertEquals(1, WindowFit.columns(360));
     }
 
-    @Test public void ultrawideUsesMoreColumns() {
-        assertEquals(10, WindowFit.columns(1792));
-        assertFalse(WindowFit.stack(1792, 640));
-        assertEquals(308, WindowFit.rowHeight(640, 2, 24));
+    @Test public void ultrawideUsesSideRailAndExtraColumns() {
+        assertFalse(WindowFit.bottomRail(1900, 720));
+        assertFalse(WindowFit.horizontalDockItems(1900, 720));
+        assertFalse(WindowFit.stack(1900, 720));
+        assertEquals(9, WindowFit.columns(1800));
     }
 }

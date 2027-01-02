@@ -4,6 +4,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:padding="16dp"
     android:orientation="horizontal">
 
     <!-- Now playing -->
@@ -12,26 +13,26 @@
         android:layout_height="match_parent"
         android:layout_weight="544"
         android:orientation="vertical"
-        android:padding="@dimen/ad_tile_padding"
-        android:elevation="2dp"
+        android:padding="20dp"
         android:background="@drawable/ad_bg_tile">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
 
             <FrameLayout
                 android:id="@+id/audioArtFrame"
-                android:layout_width="248dp"
-                android:layout_height="248dp"
+                android:layout_width="160dp"
+                android:layout_height="160dp"
                 android:background="@drawable/ad_bg_art">
 
                 <ImageView
                     android:id="@+id/ivAudioAlbumArtPlaceholder"
-                    android:layout_width="96dp"
-                    android:layout_height="96dp"
+                    android:layout_width="64dp"
+                    android:layout_height="64dp"
                     android:layout_gravity="center"
                     android:src="@drawable/ic_sym_music_note"
                     app:tint="@color/ad_label_3"
@@ -117,15 +118,61 @@
             </FrameLayout>
         </LinearLayout>
 
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                style="@style/Widget.ApexDrive.TileHeader"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:text="@string/ad_phone_audio_upper" />
+
+            <TextView
+                android:id="@+id/tvAudioRouteState"
+                style="@style/TextAppearance.ApexDrive.Caption"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/ad_label_3"
+                android:singleLine="true"
+                android:text="" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="6dp"
+            android:orientation="horizontal"
+            android:padding="4dp"
+            android:background="@drawable/ad_bg_segment">
+
+            <Button
+                android:id="@+id/btnAudioRouteBluetooth"
+                style="@style/Widget.ApexDrive.Segment"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:text="@string/ad_bluetooth_audio" />
+
+            <Button
+                android:id="@+id/btnAudioRouteCarPlay"
+                style="@style/Widget.ApexDrive.Segment"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:text="@string/ad_carplay_audio" />
+        </LinearLayout>
+
         <TextView
             style="@style/Widget.ApexDrive.TileHeader"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="12dp"
             android:text="@string/ad_sources" />
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="@dimen/ad_target"
-            android:layout_marginTop="8dp"
+            android:layout_height="48dp"
+            android:layout_marginTop="6dp"
             android:orientation="horizontal"
             android:padding="4dp"
             android:background="@drawable/ad_bg_segment">
@@ -165,9 +212,8 @@
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="328"
-        android:layout_marginStart="@dimen/ad_tile_gap"
-        android:padding="@dimen/ad_tile_padding"
-        android:elevation="2dp"
+        android:layout_marginStart="16dp"
+        android:padding="20dp"
         android:background="@drawable/ad_bg_tile">
 
         <LinearLayout

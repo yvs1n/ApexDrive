@@ -6,6 +6,8 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.media.AudioManager;
+
 import org.junit.Test;
 
 public class TopwayRadioTest {
@@ -57,5 +59,21 @@ public class TopwayRadioTest {
     public void stepDirectionMatchesComTwRadio() {
         assertEquals(0, TopwayRadio.stepArg(false));
         assertEquals(1, TopwayRadio.stepArg(true));
+    }
+
+    @Test
+    public void classifiesTransientAndPermanentAudioFocus() {
+        assertEquals(TopwayRadio.FocusAction.PAUSE_TRANSIENT,
+                TopwayRadio.classifyFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, false));
+        assertEquals(TopwayRadio.FocusAction.RESUME_TRANSIENT,
+                TopwayRadio.classifyFocusChange(AudioManager.AUDIOFOCUS_GAIN, true));
+        assertEquals(TopwayRadio.FocusAction.NONE,
+                TopwayRadio.classifyFocusChange(AudioManager.AUDIOFOCUS_GAIN, false));
+        assertEquals(TopwayRadio.FocusAction.NONE,
+                TopwayRadio.classifyFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK, false));
+        assertEquals(TopwayRadio.FocusAction.STOP_PERMANENT,
+                TopwayRadio.classifyFocusChange(AudioManager.AUDIOFOCUS_LOSS, false));
+        assertEquals(TopwayRadio.FocusAction.STOP_PERMANENT,
+                TopwayRadio.classifyFocusChange(AudioManager.AUDIOFOCUS_LOSS, true));
     }
 }

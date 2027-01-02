@@ -236,16 +236,10 @@ public final class Skin implements LayoutInflater.Factory2 {
         return TOKEN_OF.get(res, -1) >= 0;
     }
 
-    /** Shadows show through see-through cards as grey smudges, so drop them while cards are translucent. */
+    /** Keep persistent panels flat (zero Mali-400 shadow passes) across every look. */
     private void fitElevation(View v, int bgRes) {
         if (!isCard(bgRes)) return;
-        Object saved = v.getTag(R.id.skin_elevation);
-        if (saved == null) {
-            saved = v.getElevation();
-            v.setTag(R.id.skin_elevation, saved);
-        }
-        boolean flat = look.cardAlpha() < 1f || look.outlinedCards();
-        v.setElevation(flat ? 0f : (Float) saved);
+        if (v.getElevation() != 0f) v.setElevation(0f);
     }
 
     private static boolean isCard(int res) {
@@ -328,9 +322,12 @@ public final class Skin implements LayoutInflater.Factory2 {
                     SELECTED, shape(control, s3), ANY, shape(control, clear));
         }
         if (res == R.drawable.ad_bg_rail_item) {
-            float rail = dp(20) * look.radiusScale();
-            return states(PRESSED, shape(rail, pressed), SELECTED, shape(rail, accent), FOCUSED, ring(rail, clear),
-                    ANY, shape(rail, clear));
+            GradientDrawable selBar = shape(0f, accent);
+            GradientDrawable selBg = shape(0f, s2);
+            LayerDrawable selected = new LayerDrawable(new Drawable[]{selBar, selBg});
+            selected.setLayerInset(1, 0, dp(3), 0, 0);
+            return states(PRESSED, shape(0f, pressed), SELECTED, selected, FOCUSED, ring(0f, clear),
+                    ANY, shape(0f, clear));
         }
         if (res == R.drawable.ad_bg_segment) return shape(PILL, s3);
         if (res == R.drawable.ad_bg_segment_item) {
@@ -388,7 +385,7 @@ public final class Skin implements LayoutInflater.Factory2 {
 
     private GradientDrawable card(float radius, int fill) {
         GradientDrawable g = shape(radius, fill);
-        if (look.outlinedCards()) g.setStroke(dp(2), color(Token.SEPARATOR));
+        g.setStroke(dp(look.outlinedCards() ? 2 : 1), color(Token.SEPARATOR));
         return g;
     }
 

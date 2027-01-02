@@ -18,8 +18,8 @@ expect() {
 }
 launch
 expect Dash
-for step in 134:CarPlay 214:Maps 294:Audio 374:Apps 546:Setup 54:Dash; do
-  adb shell input tap 56 "${step%:*}"
+for step in 256:Maps 426:Audio 597:CarPlay 768:Apps 938:Setup 85:Dash; do
+  adb shell input tap "${step%:*}" 566
   expect "${step#*:}"
 done
 adb shell am force-stop "$pkg"

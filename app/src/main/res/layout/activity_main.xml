@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Shell from design/design-system.html: floating glass rail (8 px inset, 96 wide),
-     floating glass status capsule (52 tall) and a 896 x 520 content area. -->
+<!-- Edge-to-edge 1024x600 OEM cockpit shell: 52dp top status strip, 480dp content canvas, 68dp bottom dock. Zero elevation shadows. -->
 <com.apexdrive.launcher.LauncherFrame xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/appRoot"
@@ -8,74 +7,62 @@
     android:layout_height="match_parent"
     android:background="@color/ad_canvas">
 
-    <!-- Content -->
-    <FrameLayout
-        android:id="@+id/viewContainer"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:layout_marginStart="120dp"
-        android:layout_marginTop="72dp"
-        android:layout_marginEnd="8dp"
-        android:layout_marginBottom="8dp" />
-
-    <!-- Rail -->
-    <LinearLayout
-        android:id="@+id/driverRail"
-        android:layout_width="@dimen/ad_rail_glass_width"
-        android:layout_height="match_parent"
-        android:layout_margin="8dp"
-        android:orientation="vertical"
-        android:gravity="center_horizontal"
-        android:padding="8dp"
-        android:elevation="6dp"
-        android:background="@drawable/ad_bg_glass_panel">
-
-        <include layout="@layout/merge_rail_items" />
-    </LinearLayout>
-
-    <!-- Status bar -->
+    <!-- Top status strip (52dp, full width, crisp 1dp bottom hairline) -->
     <LinearLayout
         android:id="@+id/headerBar"
         android:layout_width="match_parent"
-        android:layout_height="@dimen/ad_status_bar_height"
-        android:layout_marginStart="120dp"
-        android:layout_marginTop="8dp"
-        android:layout_marginEnd="8dp"
+        android:layout_height="52dp"
+        android:layout_gravity="top"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:paddingStart="24dp"
-        android:paddingEnd="24dp"
-        android:elevation="6dp"
-        android:background="@drawable/ad_bg_glass_capsule">
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp"
+        android:background="@color/ad_glass_solid">
+
+        <ImageView
+            android:id="@+id/ivBrandMark"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:src="@drawable/ic_apex_mark"
+            android:importantForAccessibility="no" />
 
         <TextView
-            android:id="@+id/tvClock"
-            style="@style/TextAppearance.ApexDrive.Glance"
-            android:layout_width="0dp"
+            android:id="@+id/tvBrandName"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
+            android:layout_marginStart="10dp"
             android:fontFamily="@font/atkinson_next_semibold"
-            android:text="@string/clock_sample" />
+            android:textSize="15sp"
+            android:letterSpacing="0.16"
+            android:textColor="@color/ad_label_1"
+            android:text="@string/ad_brand_upper"
+            android:singleLine="true" />
 
-        <!-- Temperature -->
+        <View
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <!-- Temperature (hidden automatically until a live reading is available) -->
         <LinearLayout
             android:id="@+id/pillHeaderWeather"
             android:layout_width="wrap_content"
-            android:layout_height="match_parent"
+            android:layout_height="44dp"
             android:orientation="horizontal"
             android:gravity="center_vertical"
+            android:visibility="gone"
             android:clickable="true"
             android:focusable="true"
             android:contentDescription="@string/ad_outside_temperature"
             android:background="@drawable/ad_bg_btn_quiet"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp">
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp">
 
             <ImageView
-                android:layout_width="26dp"
-                android:layout_height="26dp"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
                 android:src="@drawable/ic_sym_thermostat"
-                app:tint="@color/ad_label_1"
+                app:tint="@color/ad_label_2"
                 android:importantForAccessibility="no" />
 
             <TextView
@@ -86,38 +73,45 @@
 
             <TextView
                 android:id="@+id/tvWeatherText"
-                style="@style/TextAppearance.ApexDrive.Label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
+                android:layout_marginStart="5dp"
                 android:fontFamily="@font/atkinson_next_medium"
-                android:text="@string/no_reading" />
+                android:textSize="17sp"
+                android:textColor="@color/ad_label_1"
+                android:singleLine="true"
+                android:ellipsize="end"
+                android:text="" />
         </LinearLayout>
 
         <!-- GPS -->
         <LinearLayout
             android:id="@+id/statusGps"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="24dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="8dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
             android:orientation="horizontal"
             android:gravity="center_vertical">
 
             <ImageView
                 android:id="@+id/ivGpsDot"
-                android:layout_width="12dp"
-                android:layout_height="12dp"
+                android:layout_width="10dp"
+                android:layout_height="10dp"
                 android:src="@drawable/ad_dot"
                 app:tint="@color/ad_label_3"
                 android:importantForAccessibility="no" />
 
             <TextView
                 android:id="@+id/tvGps"
-                style="@style/TextAppearance.ApexDrive.Label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
                 android:fontFamily="@font/atkinson_next_medium"
+                android:textSize="16sp"
+                android:textColor="@color/ad_label_2"
+                android:singleLine="true"
                 android:text="@string/ad_gps" />
         </LinearLayout>
 
@@ -125,39 +119,103 @@
         <LinearLayout
             android:id="@+id/pillHeaderBluetooth"
             android:layout_width="wrap_content"
-            android:layout_height="match_parent"
-            android:layout_marginStart="16dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="4dp"
             android:orientation="horizontal"
             android:gravity="center_vertical"
             android:clickable="true"
             android:focusable="true"
             android:contentDescription="@string/ad_phone_connection"
             android:background="@drawable/ad_bg_btn_quiet"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp">
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp">
 
             <ImageView
                 android:id="@+id/ivHeaderBtIcon"
-                android:layout_width="12dp"
-                android:layout_height="12dp"
+                android:layout_width="10dp"
+                android:layout_height="10dp"
                 android:src="@drawable/ad_dot"
                 app:tint="@color/ad_label_3"
                 android:importantForAccessibility="no" />
 
             <TextView
                 android:id="@+id/tvHeaderBluetooth"
-                style="@style/TextAppearance.ApexDrive.Label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
-                android:maxWidth="220dp"
+                android:maxWidth="168dp"
                 android:ellipsize="end"
-                android:maxLines="1"
+                android:singleLine="true"
                 android:fontFamily="@font/atkinson_next_medium"
+                android:textSize="16sp"
+                android:textColor="@color/ad_label_2"
                 android:text="@string/ad_no_phone" />
         </LinearLayout>
+
+        <!-- 1-tap Day/Night toggle -->
+        <ImageButton
+            android:id="@+id/btnHeaderTheme"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="6dp"
+            android:padding="10dp"
+            android:scaleType="fitCenter"
+            android:background="@drawable/ad_bg_btn_quiet"
+            android:src="@drawable/ic_sym_dark_mode"
+            app:tint="@color/ad_label_2"
+            android:contentDescription="@string/ad_night_theme" />
+
+        <!-- Clock -->
+        <TextView
+            android:id="@+id/tvClock"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:fontFamily="@font/atkinson_next_semibold"
+            android:fontFeatureSettings="tnum"
+            android:textSize="24sp"
+            android:textColor="@color/ad_label_1"
+            android:singleLine="true"
+            android:text="@string/clock_sample" />
     </LinearLayout>
 
-    <!-- Floating Climate HUD (appears briefly on CANbus 0x0509 AC dial changes) -->
+    <!-- 1dp top bar separator -->
+    <View
+        android:id="@+id/headerDivider"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="52dp"
+        android:background="@color/ad_separator" />
+
+    <!-- Main content area (480dp tall on 1024x600: y=53..531) -->
+    <FrameLayout
+        android:id="@+id/viewContainer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_marginTop="53dp"
+        android:layout_marginBottom="69dp" />
+
+    <!-- 1dp dock separator -->
+    <View
+        android:id="@+id/railDivider"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_gravity="bottom"
+        android:layout_marginBottom="68dp"
+        android:background="@color/ad_separator" />
+
+    <!-- Bottom OEM navigation dock (68dp tall on 1024x600; docks left on ultrawide) -->
+    <LinearLayout
+        android:id="@+id/driverRail"
+        android:layout_width="match_parent"
+        android:layout_height="68dp"
+        android:layout_gravity="bottom"
+        android:orientation="horizontal"
+        android:background="@color/ad_glass_solid">
+
+        <include layout="@layout/merge_rail_items" />
+    </LinearLayout>
+
+    <!-- Floating Climate HUD (only attached if explicitly enabled in Settings) -->
     <include layout="@layout/overlay_ac_hud" />
 </com.apexdrive.launcher.LauncherFrame>

@@ -4,6 +4,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:padding="16dp"
     android:orientation="horizontal">
 
     <!-- Current phone -->
@@ -12,8 +13,7 @@
         android:layout_height="match_parent"
         android:layout_weight="544"
         android:orientation="vertical"
-        android:padding="24dp"
-        android:elevation="2dp"
+        android:padding="18dp"
         android:background="@drawable/ad_bg_tile">
 
         <LinearLayout
@@ -23,13 +23,13 @@
             android:gravity="center_vertical">
 
             <FrameLayout
-                android:layout_width="72dp"
-                android:layout_height="72dp"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
                 android:background="@drawable/ad_bg_avatar">
 
                 <ImageView
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    android:layout_width="30dp"
+                    android:layout_height="30dp"
                     android:layout_gravity="center"
                     android:src="@drawable/ic_sym_phone_iphone"
                     app:tint="@color/ad_label_1"
@@ -40,7 +40,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:layout_marginStart="16dp"
+                android:layout_marginStart="14dp"
                 android:orientation="vertical">
 
                 <TextView
@@ -55,14 +55,14 @@
                 <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginTop="2dp"
                     android:orientation="horizontal"
                     android:gravity="center_vertical">
 
                     <ImageView
                         android:id="@+id/ivConnectDot"
-                        android:layout_width="12dp"
-                        android:layout_height="12dp"
+                        android:layout_width="10dp"
+                        android:layout_height="10dp"
                         android:src="@drawable/ad_dot"
                         app:tint="@color/ad_label_3"
                         android:importantForAccessibility="no" />
@@ -82,10 +82,11 @@
         <TextView
             android:id="@+id/tvConnectBody"
             style="@style/TextAppearance.ApexDrive.Body"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:maxWidth="400dp"
+            android:layout_marginTop="8dp"
+            android:singleLine="true"
+            android:ellipsize="end"
             android:textColor="@color/ad_label_2"
             android:text="@string/ad_connect_your_phone_with_bluetooth_then_open_carpla" />
 
@@ -93,14 +94,41 @@
             android:id="@+id/btnLaunchCarPlayFull"
             style="@style/Widget.ApexDrive.Button.Primary"
             android:layout_width="match_parent"
-            android:layout_marginTop="16dp"
+            android:layout_height="52dp"
+            android:layout_marginTop="10dp"
             app:drawableStartCompat="@drawable/ic_btn_cast"
             android:text="@string/ad_open_carplay" />
 
         <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal"
+            android:padding="4dp"
+            android:background="@drawable/ad_bg_segment">
+
+            <Button
+                android:id="@+id/btnPhoneRouteBluetooth"
+                style="@style/Widget.ApexDrive.Segment"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:text="@string/ad_bluetooth_audio" />
+
+            <Button
+                android:id="@+id/btnPhoneRouteCarPlay"
+                style="@style/Widget.ApexDrive.Segment"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:text="@string/ad_carplay_audio" />
+        </LinearLayout>
+
+        <LinearLayout
             android:id="@+id/rowAutoOpen"
             style="@style/Widget.ApexDrive.Row"
-            android:layout_marginTop="16dp"
+            android:minHeight="58dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:layout_marginTop="10dp"
             android:clickable="true"
             android:focusable="true">
 
@@ -142,7 +170,10 @@
         <LinearLayout
             android:id="@+id/rowPhoneSettings"
             style="@style/Widget.ApexDrive.Row"
-            android:layout_marginTop="16dp"
+            android:minHeight="58dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:layout_marginTop="8dp"
             android:clickable="true"
             android:focusable="true">
 
@@ -184,10 +215,9 @@
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="328"
-        android:layout_marginStart="@dimen/ad_tile_gap"
+        android:layout_marginStart="16dp"
         android:orientation="vertical"
-        android:padding="@dimen/ad_tile_padding"
-        android:elevation="2dp"
+        android:padding="20dp"
         android:background="@drawable/ad_bg_tile">
 
         <TextView
