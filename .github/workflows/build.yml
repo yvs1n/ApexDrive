@@ -1,8 +1,7 @@
 name: Build ApexDrive APK
-
 on:
   push:
-    branches: [ "main", "integration/preview" ]
+    branches: [main, integration/preview]
   pull_request:
   workflow_dispatch:
 
@@ -10,116 +9,103 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    name: Build Android APK
+  verify:
     runs-on: ubuntu-latest
-    permissions:
-      # Write is needed only to publish the APK to a release (see the last step).
-      contents: write
-
     env:
-      # Newer than every earlier run, so head-unit installers accept the update.
       VERSION_CODE: ${{ github.run_number }}
-
+      CI_UNSIGNED: 'true'
     steps:
-      - name: Checkout Source Code
-        uses: actions/checkout@v4
-
-      - name: Set up Java JDK 17
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           java-version: '17'
-          distribution: 'temurin'
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
-
-      - name: Install Android Build Tools & Platform
-        run: |
-          sdkmanager --install "platforms;android-33" "build-tools;33.0.2"
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v3
-        with:
-          cache-disabled: true
-
-      # Secrets are not available to pull requests from forks. Without them the
-      # build is signed with the default debug key (see README, "Signing").
-      - name: Prepare signing key (if secrets are set)
-        env:
-          KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
-          SIGNING_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
-          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
-          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
-            {
-              echo "SIGNING_KEYSTORE_FILE=$RUNNER_TEMP/release.jks"
-              echo "SIGNING_KEYSTORE_PASSWORD=$SIGNING_KEYSTORE_PASSWORD"
-              echo "SIGNING_KEY_ALIAS=$SIGNING_KEY_ALIAS"
-              echo "SIGNING_KEY_PASSWORD=$SIGNING_KEY_PASSWORD"
-            } >> "$GITHUB_ENV"
-            echo "Using stable signing key."
-          else
-            echo "No signing secrets; using the debug key."
-          fi
-
-      - name: Lint, unit tests, debug and release APKs
-        shell: bash
-        run: |
-          ./gradlew lintDebug testDebugUnitTest assembleDebug assembleRelease --stacktrace 2>&1 | tee build.log || (echo "=== GRADLE FAILURE ===" && tail -n 120 build.log && exit 1)
-
-      # Install this one in the car: release builds start faster than debug builds.
-      - name: Upload ApexDrive APK
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ApexDrive-APK
-          path: app/build/outputs/apk/release/app-release.apk
-          retention-days: 30
-
-      - name: Upload debug APK
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ApexDrive-APK-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
-          retention-days: 30
-
-      - name: Upload Reports
+          distribution: temurin
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+      - run: sdkmanager "platforms;android-33" "build-tools;33.0.2"
+      - run: node --check site/app.js && node site/check.cjs
+      - run: ./gradlew lintDebug testDebugUnitTest assembleDebug assembleRelease
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
-        uses: actions/upload-artifact@v4
         with:
           name: reports
-          path: |
-            app/build/reports/lint-results-debug.html
-            app/build/reports/tests/testDebugUnitTest/
-          if-no-files-found: ignore
-          retention-days: 14
-
-      - name: Upload Build Failure Log
-        if: failure()
-        uses: actions/upload-artifact@v4
+          path: app/build/reports
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: build-failure-log
-          path: build.log
-          retention-days: 14
+          name: unsigned
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ApexDrive-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Enable KVM
+        run: sudo chmod 666 /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: 27
+          arch: x86_64
+          script: bash ci/smoke.sh
 
-      # A plain .apk to download, without unzipping an artifact. Each push replaces the
-      # APK in a rolling pre-release: "preview" for integration/preview, "latest" for main.
-      # Its link stays the same: releases/download/<tag>/ApexDrive.apk
-      - name: Publish APK to the rolling release
-        if: success() && github.event_name == 'push'
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: verify
+    environment: production
+    concurrency:
+      group: apexdrive-production
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: unsigned
+      - name: Sign only the verified release
+        shell: bash
+        env:
+          KEY: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
+          ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${KEY:?}" "${STORE_PASS:?}" "${ALIAS:?}" "${KEY_PASS:?}"
+          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          test -x "$tools"
+          umask 077
+          keyfile=$(mktemp)
+          trap 'rm -f "$keyfile"' EXIT
+          printf '%s' "$KEY" | base64 -d > "$keyfile"
+          "$tools" sign --ks "$keyfile" --ks-key-alias "$ALIAS" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS --out ApexDrive.apk app-release-unsigned.apk
+          "$tools" verify --print-certs ApexDrive.apk > signer.txt
+          grep -Fx 'Signer #1 certificate SHA-256 digest: 7d66d624deba82dcc279eeb4ce58242c4559e6733e9585aec0eb5757af0dc20f' signer.txt
+          "$(dirname "$tools")/aapt" dump badging ApexDrive.apk > package.txt
+          grep -F "package: name='com.apexdrive.launcher' versionCode='$GITHUB_RUN_NUMBER'" package.txt
+          ! grep -q '^application-debuggable' package.txt || exit 1
+          sha256sum ApexDrive.apk > ApexDrive.apk.sha256
+      - name: Publish versioned recovery asset before promoting latest
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: bash
+          GH_REPO: ${{ github.repository }}
         run: |
-          if [ "${GITHUB_REF_NAME}" = "main" ]; then TAG=latest; else TAG=preview; fi
-          cp app/build/outputs/apk/release/app-release.apk ApexDrive.apk
-          NOTES="Built from ${GITHUB_REF_NAME} at ${GITHUB_SHA::7} (run ${GITHUB_RUN_NUMBER}). Install ApexDrive.apk on the head unit."
-          gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
-          gh release create "$TAG" ApexDrive.apk --target "$GITHUB_SHA" --prerelease \
-            --title "ApexDrive ${TAG} (build ${GITHUB_RUN_NUMBER})" --notes "$NOTES"
+          set -euo pipefail
+          tag="build-$GITHUB_RUN_NUMBER"
+          notes="Build $GITHUB_RUN_NUMBER from $GITHUB_SHA · $(stat -c %s ApexDrive.apk) bytes · $(cat ApexDrive.apk.sha256)"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" ApexDrive.apk ApexDrive.apk.sha256 --target "$GITHUB_SHA" --prerelease --notes "$notes"
+          fi
+          gh release download "$tag" -p ApexDrive.apk -D verified
+          cmp verified/ApexDrive.apk ApexDrive.apk
+          test "$(gh api repos/$GH_REPO/commits/main --jq .sha)" = "$GITHUB_SHA"
+          current=$(gh release view latest --json name --jq .name | sed -nE 's/.*build ([0-9]+).*/\1/p')
+          test -n "$current" && test "$GITHUB_RUN_NUMBER" -ge "$current" || exit 1
+          gh release download latest -p ApexDrive.apk -D previous
+          trap 'gh release upload latest previous/ApexDrive.apk --clobber' ERR
+          gh release upload latest ApexDrive.apk --clobber
+          gh release download latest -p ApexDrive.apk -D promoted
+          cmp promoted/ApexDrive.apk ApexDrive.apk
+          gh release edit latest --title "ApexDrive latest (build $GITHUB_RUN_NUMBER)" --notes "$notes · Recovery: $tag"
+          trap - ERR
+          gh api -X PATCH "repos/$GH_REPO/git/refs/tags/latest" -f sha="$GITHUB_SHA" -F force=true
