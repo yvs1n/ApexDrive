@@ -3,7 +3,9 @@
 
 ![ApexDrive Home screen at night](docs/screenshots/home-night.png)
 
-**Get the latest preview build:** [ApexDrive.apk](https://github.com/yvs1n/ApexDrive/releases/download/preview/ApexDrive.apk). Open the link on the head unit, or copy the file to a USB drive and install it with the head unit's file manager.
+**[Download the public release](https://github.com/yvs1n/ApexDrive/releases/download/latest/ApexDrive.apk)** · [Build details](https://github.com/yvs1n/ApexDrive/releases/tag/latest)
+
+**Privacy notice for build 58 and older builds** — inspect any existing diagnostic report privately. It may include the Bluetooth PIN, device names or addresses. Delete obsolete copies and do not post raw captures. The fixes below describe this source revision and may postdate the public binary. Screenshots show this development build on the API 27 emulator.
 
 ## Screenshots
 
@@ -30,15 +32,15 @@ ApexDrive is a lightweight, zero-lag Android automotive launcher engineered spec
 
 ### Key Features:
 * **True Android Home Activity:** Uses `<category android:name="android.intent.category.HOME" />` so it resumes instantly upon car ignition.
-* **1-Touch Apple CarPlay (Configurable Launcher):** Direct intent launcher with live connection status. You can switch between **Zlink 5.3**, **AutoKit / Carlinkit**, **TLink**, **SpeedPlay**, or any installed app directly inside the **Setup** menu!
-* **Real GPS Speedometer & Telemetry:** Uses native Android `LocationManager.GPS_PROVIDER` (not heavy widget daemons). Shows live km/h, 16-point compass heading, and trip distance.
-* **Live Media Controller:** Hooks into Android `MediaSessionManager` to display real song titles, artists, and playback controls for Spotify, Apple Music, YouTube Music, Radio, or CarPlay audio.
-* **Bluetooth Connection Strip:** Compact, low-profile status card for your head unit's `SantafemR` Bluetooth connection.
-* **Driver Ergonomics:** Left-hand drive navigation rail with touch targets $\ge 52\,\text{dp}$, glanceable typography, and customizable accent colors.
+* **1-Touch Apple CarPlay (Configurable Launcher):** Direct intent launcher with live connection status. You can switch between **Zlink 5.3**, **AutoKit / Carlinkit**, **TLink**, **SpeedPlay**, or any installed app directly inside **Settings › Phone & CarPlay**.
+* **Real GPS Speedometer & Telemetry:** Uses native Android `LocationManager.GPS_PROVIDER` (not heavy widget daemons). Shows live km/h or mph, 16-point compass heading, and Trip A distance with one-tap Undo on reset.
+* **Live Media Controller & Topway FM Radio:** Hooks into Android `MediaSessionManager` for Spotify, Apple Music, YouTube Music, or CarPlay audio, and controls Topway FM radio hardware directly over `TWUtil`.
+* **Built-in Bluetooth Priority Manager:** Manages Topway MCU paired phones with priority auto-connect, exclusive lock, scan/pair, unpair, and live status.
+* **Driver Ergonomics:** Left-hand drive navigation rail with touch targets ≥ 52 dp, glanceable Atkinson Hyperlegible Next typography, and customizable accent colors.
 * **Your Look:** Styles (Default, OLED, Glass, Contrast, Warm), accent colours, wallpapers and Home tile order in **Settings › Look**, applied live.
-* **Automatic Day and Night:** Switches theme at sunset and sunrise, worked out on the head unit from the GPS position. No internet needed.
-* **Head Unit Report:** **Settings › Advanced › Head unit report** collects what the launcher needs to support a new head unit, without a computer.
-* **Low Memory Footprint:** Built with lightweight native Android views (no unnecessary libraries; memory use has not been measured yet).
+* **Automatic Day and Night:** Switches theme (including the floating A/C climate HUD) at sunset and sunrise, worked out on the head unit from the GPS position. No internet needed.
+* **Head Unit Report:** **Settings › Advanced › Head unit report** collects redacted car diagnostics without a computer.
+* **Low Memory Footprint:** Built with lightweight native Android views (AppCompat only, releases Settings views and trims app icon cache on leave/memory pressure).
 
 ---
 
@@ -64,7 +66,9 @@ The compiled APK will be generated at:
 ## 3. How to Install on Your Hyundai Santa Fe
 
 1. **Copy to USB Thumb Drive:**
-   * Rename `app-debug.apk` to `ApexDrive.apk` for simplicity.
+   * Use the public release linked above for normal installs. Park first and retain the stock HOME app and recovery access.
+   * Build 58 users need the same release signer and an equal or higher version code. Preview 44 and local builds use different keys. Do not uninstall to force an upgrade.
+   * Fast, Standard and Debug have separate IDs and preferences. A local release uses the base ID and a local debug key. Only install over a matching local build. See [HANDOFF.md](HANDOFF.md).
    * Copy it to a FAT32-formatted USB flash drive.
 2. **Plug into the Car:**
    * Insert the USB drive into your Santa Fe's center console or glove box USB port.
@@ -80,7 +84,7 @@ The compiled APK will be generated at:
 ## 4. First-Time Setup Permissions
 
 * **Location Permission (Speedometer):**  
-  When prompted on first run, select **Allow all the time** so the GPS speedometer functions properly.
+  When prompted on first run, grant location access as offered by your version of Android so the GPS speedometer functions properly.
 * **Music Sync (Notification Access):**  
   To allow the dashboard to display live Spotify / Apple Music track titles and album art:  
   Open **Head Unit Settings** $\rightarrow$ **Special App Access** $\rightarrow$ **Notification Access** $\rightarrow$ Toggle **ApexDrive** to **ON**.
@@ -122,12 +126,7 @@ Bluetooth methods, which later API levels restrict.
 
 ## 7. Signing and releases
 
-Debug builds are signed with the debug key of the machine that built them. A fresh CI runner
-generates a new debug key on every run, so installing one CI build over another fails with
-"App not installed" (signature mismatch) and you would lose settings by uninstalling first.
-
-To get builds that install over each other, CI signs with one stable key when these repository
-**secrets** exist (nothing is ever committed):
+Debug uses a separate .debug package. Local release builds use the developer debug key for testing. CI verifies an unsigned release without signing credentials. Only the main push production job signs, checks the certificate against build 58 and publishes. Restrict the production environment to main, configure reviewers and keep the original signing secrets there. A replacement key would break installed upgrades.
 
 | Secret | Value |
 | :--- | :--- |
@@ -136,21 +135,7 @@ To get builds that install over each other, CI signs with one stable key when th
 | `SIGNING_KEY_ALIAS` | key alias |
 | `SIGNING_KEY_PASSWORD` | key password |
 
-Create the key once and keep it safe; if it is lost, existing installs cannot be updated:
-
-```bash
-keytool -genkeypair -v -keystore release.jks -alias apexdrive -keyalg RSA -keysize 2048 -validity 10000
-```
-
-Without the secrets (forks, pull requests, local builds) the build falls back to the normal debug key.
-Locally you can sign the same way by exporting `SIGNING_KEYSTORE_FILE`, `SIGNING_KEYSTORE_PASSWORD`,
-`SIGNING_KEY_ALIAS` and `SIGNING_KEY_PASSWORD`.
-
-`versionCode` comes from the `VERSION_CODE` environment variable (CI sets it to the run number);
-local builds use 1. A signed release APK is built with `./gradlew assembleRelease` when the signing
-variables are present.
-
----
+CI uses the run number as the version code. Find exact bytes and SHA-256 in new build release notes. Verify the download before installation.
 
 ## 8. License
 

@@ -1,4 +1,6 @@
-# ApexDrive — Agent & Developer Handoff Guide
+# ApexDrive architecture notes
+
+Start with [HANDOFF.md](HANDOFF.md) for current build and installation guidance. This is a historical architecture reference.
 
 > **Target Audience:** AI Coding Agents (Claude Code, Antigravity, Cursor, Copilot) and Human Developers onboarding onto the **ApexDrive** project.
 
@@ -10,7 +12,7 @@
 
 * **Display Target:** Fixed horizontal landscape orientation (`1024×600` or `1280×720`).
 * **Design System:** Day and Night palettes (`colors_ad.xml` / `values-night/colors_ad.xml`), bundled **Atkinson Hyperlegible Next** font family (20sp minimum floor, `tabular-nums` for gauges), Material Symbols vector icons, and live runtime skinning (`Skin` + `Look`) across 5 styles (**Default, OLED, Glass, Contrast, Warm**), 9 accents, 7 built-in gradient wallpapers + custom image wallpaper, and reorderable Home tiles.
-* **Core Philosophy:** High performance (~800 KB release APK, zero heavy UI libraries, lazy screen inflation), instant boot without double-loading or hijacking the screen, truthful per-device Bluetooth/CarPlay link detection, offline sunrise/sunset Day/Night switching, and seamless handoff to CarPlay / Android Auto bridge apps and offline navigation.
+* **Core Philosophy:** High performance (see release notes for APK size, zero heavy UI libraries, lazy screen inflation), instant boot without double-loading or hijacking the screen, truthful per-device Bluetooth/CarPlay link detection, offline sunrise/sunset Day/Night switching, and seamless handoff to CarPlay / Android Auto bridge apps and offline navigation.
 
 ---
 
@@ -54,7 +56,7 @@ ApexDrive/
 │       │   │   ├── CarPlayLink.java            # Topway/TLINK5 link state (rw.cp.link.state, zj.phonelink.type)
 │       │   │   ├── CarThermometerWatcher.java  # Prioritized Manual / Vehicle CAN / Sensor / Open-Meteo weather
 │       │   │   ├── GpsTelemetryManager.java    # GPS-only speed, heading, GnssStatus satellites, Trip A
-│       │   │   ├── MediaStateHolder.java       # In-process now-playing state + 512px album art
+│       │   │   ├── MediaStateHolder.java       # In-process now-playing state + 256px album art
 │       │   │   ├── MediaSyncService.java       # NotificationListenerService + single-path transport controls
 │       │   │   ├── NotificationAccess.java     # Notification listener grant check + settings/ADB helpers
 │       │   │   └── TwCarData.java              # Topway TWUtil CAN capture tool for HeadUnitReport
