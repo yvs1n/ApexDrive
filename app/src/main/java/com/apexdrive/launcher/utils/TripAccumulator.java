@@ -24,7 +24,7 @@ public final class TripAccumulator {
     }
 
     public TripAccumulator(double distanceMeters, long movingMillis) {
-        this.distanceMeters = Math.max(0.0, distanceMeters);
+        this.distanceMeters = Double.isFinite(distanceMeters) ? Math.max(0.0, distanceMeters) : 0.0;
         this.movingMillis = Math.max(0L, movingMillis);
     }
 
@@ -35,14 +35,24 @@ public final class TripAccumulator {
      * @return true when the segment was added to the trip
      */
     public boolean addSegment(double segmentMeters, long dtMillis, double speedMps) {
-        if (dtMillis <= 0 || dtMillis > MAX_GAP_MS || segmentMeters <= 0.0) return false;
+        if (dtMillis <= 0 || dtMillis > MAX_GAP_MS
+                || !Double.isFinite(segmentMeters) || segmentMeters <= 0.0) return false;
         double impliedMps = segmentMeters / (dtMillis / 1000.0);
-        if (impliedMps > MAX_PLAUSIBLE_MPS) return false;
-        double effectiveMps = speedMps >= 0 ? speedMps : impliedMps;
+        if (!Double.isFinite(impliedMps) || impliedMps > MAX_PLAUSIBLE_MPS) return false;
+        double effectiveMps = (Double.isFinite(speedMps) && speedMps >= 0) ? speedMps : impliedMps;
         if (effectiveMps < MOVING_MPS) return false;
         distanceMeters += segmentMeters;
         movingMillis += dtMillis;
         return true;
+    }
+
+    public void undoReset(double previousMeters, long previousMillis) {
+        restore(distanceMeters + previousMeters, movingMillis + previousMillis);
+    }
+
+    public void restore(double distanceMeters, long movingMillis) {
+        this.distanceMeters = Double.isFinite(distanceMeters) ? Math.max(0.0, distanceMeters) : 0.0;
+        this.movingMillis = Math.max(0L, movingMillis);
     }
 
     public double getDistanceMeters() {

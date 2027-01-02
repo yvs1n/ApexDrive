@@ -9,6 +9,7 @@
     android:focusable="true">
 
     <ImageView
+            android:importantForAccessibility="no"
         android:id="@+id/ivDialogDeviceIcon"
         style="@style/Widget.ApexDrive.RowIcon"
         android:src="@drawable/ic_sym_smartphone" />
@@ -52,18 +53,19 @@
         android:layout_marginStart="16dp"
         android:paddingStart="20dp"
         android:paddingEnd="20dp"
-        android:text="Connect" />
+        android:text="@string/ad_connect" />
 
     <ImageButton
         android:id="@+id/btnDeleteDevice"
         style="@style/Widget.ApexDrive.IconButton"
         android:layout_width="48dp"
         android:layout_height="48dp"
+        android:padding="11dp"
         android:layout_marginStart="8dp"
         android:background="@drawable/ad_bg_btn_quiet"
         android:src="@drawable/ic_sym_close"
         app:tint="@color/ad_label_2"
         android:visibility="gone"
-        android:contentDescription="Delete device" />
+        android:contentDescription="@string/ad_delete_device" />
 
 </LinearLayout>

@@ -272,7 +272,9 @@ public class PreferenceHelper {
     }
 
     public void setOnlineWeatherAllowed(boolean allowed) {
-        prefs.edit().putBoolean(KEY_ONLINE_WEATHER_ALLOWED, allowed).apply();
+        SharedPreferences.Editor edit = prefs.edit().putBoolean(KEY_ONLINE_WEATHER_ALLOWED, allowed);
+        if (!allowed) edit.remove(KEY_WEATHER_LAT).remove(KEY_WEATHER_LON);
+        edit.apply();
     }
 
     // --- Coarse saved location for weather (rounded to 2 decimals, about 1 km) ---

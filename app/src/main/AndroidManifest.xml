@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
-    package="com.apexdrive.launcher">
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Automotive Telemetry & GPS Permissions -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
@@ -33,13 +32,12 @@
         <!-- Classic Swiss Cockpit Launcher Activity -->
         <activity
             android:name=".MainActivity"
-            android:label="${appLabel}"
             android:exported="true"
             android:launchMode="singleTask"
             android:clearTaskOnLaunch="true"
             android:stateNotNeeded="true"
-            android:screenOrientation="landscape"
-            android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|screenLayout|uiMode|density|fontScale|keyboard|navigation|locale|layoutDirection"
+            android:resizeableActivity="true"
+            android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|screenLayout|uiMode|keyboard|navigation"
             android:windowSoftInputMode="adjustPan">
 
             <intent-filter>

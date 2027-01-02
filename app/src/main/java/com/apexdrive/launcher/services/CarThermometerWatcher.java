@@ -1,9 +1,11 @@
 package com.apexdrive.launcher.services;
 
+import android.Manifest;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
 import android.hardware.Sensor;
@@ -17,6 +19,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.Settings;
+
+import androidx.core.content.ContextCompat;
 
 import com.apexdrive.launcher.utils.PreferenceHelper;
 import com.apexdrive.launcher.utils.UnitMath;
@@ -72,7 +76,7 @@ public class CarThermometerWatcher implements SensorEventListener {
     private TwBus.Listener twTempListener;
     private final Handler pollHandler = new Handler(Looper.getMainLooper());
     private boolean useFahrenheit = false;
-    private boolean stopped = false;
+    private volatile boolean stopped = false;
 
     // Per-source raw readings (indexed by Source.ordinal()).
     private final float[] rawC = {Float.NaN, Float.NaN, Float.NaN, Float.NaN};
@@ -130,6 +134,35 @@ public class CarThermometerWatcher implements SensorEventListener {
     private long lastWeatherAttemptAt = 0;
     private int weatherFailures = 0;
     private boolean weatherFetching = false;
+    private volatile int weatherGeneration;
+
+    public void disableWeather() {
+        weatherGeneration++;
+        if (weatherExecutor != null) weatherExecutor.shutdownNow();
+        weatherExecutor = null;
+        weatherFetching = false;
+        weatherFailures = 0;
+        lastWeatherSuccessAt = lastWeatherAttemptAt = 0;
+        lastWeatherLat = lastWeatherLon = lastFetchLat = lastFetchLon = 0;
+        weatherEtagCell = weatherEtag = weatherLastModified = weatherCity = "";
+        rawC[Source.WEATHER.ordinal()] = lastWeatherTempC = Float.NaN;
+        readAt[Source.WEATHER.ordinal()] = 0;
+        publish();
+    }
+
+    static boolean retryDue(int failures, long elapsed) {
+        if (failures <= 0) return true;
+        long delay = WEATHER_RETRY_BASE_MS << Math.min(failures - 1, 5);
+        return elapsed >= Math.min(WEATHER_REFRESH_MS, delay);
+    }
+
+    static boolean acceptsWeather(int request, int current, boolean enabled) {
+        return enabled && request == current;
+    }
+
+    private boolean acceptsWeather(int request) {
+        return acceptsWeather(request, weatherGeneration, !stopped && isOnlineWeatherEnabled());
+    }
     private double lastFetchLat = 0.0;
     private double lastFetchLon = 0.0;
 
@@ -287,20 +320,30 @@ public class CarThermometerWatcher implements SensorEventListener {
         }
     }
 
+    private boolean hasLocationPermission() {
+        return ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED
+                || ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
     public void triggerImmediateLocationWeatherSync() {
         if (!isOnlineWeatherEnabled()) return;
         // Only an existing location is used: the last known fix, else the saved coarse
         // location. There is no IP-based lookup (P-37).
         Location last = null;
-        try {
-            LocationManager lm = (LocationManager) context.getSystemService(Context.LOCATION_SERVICE);
-            if (lm != null) {
-                last = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER);
-                if (last == null) last = lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
-                if (last == null) last = lm.getLastKnownLocation(LocationManager.PASSIVE_PROVIDER);
+        if (hasLocationPermission()) {
+            try {
+                LocationManager lm = (LocationManager) context.getSystemService(Context.LOCATION_SERVICE);
+                if (lm != null) {
+                    last = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER);
+                    if (last == null) last = lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
+                    if (last == null) last = lm.getLastKnownLocation(LocationManager.PASSIVE_PROVIDER);
+                }
+            } catch (SecurityException ignored) {
+                // Permission revoked mid-call: fall back to the saved location below.
+            } catch (Exception ignored) {
             }
-        } catch (Exception ignored) {
-            // No permission yet: fall back to the saved location below.
         }
         if (last != null && (last.getLatitude() != 0.0 || last.getLongitude() != 0.0)) {
             fetchOnlineWeather(last.getLatitude(), last.getLongitude());
@@ -348,10 +391,7 @@ public class CarThermometerWatcher implements SensorEventListener {
         if (!isOnlineWeatherEnabled() || weatherFetching) return;
         if (lastFetchLat == 0.0 && lastFetchLon == 0.0) return;
         long now = SystemClock.elapsedRealtime();
-        if (weatherFailures > 0) {
-            long backoff = Math.min(WEATHER_REFRESH_MS, WEATHER_RETRY_BASE_MS << Math.min(weatherFailures - 1, 5));
-            if (now - lastWeatherAttemptAt < backoff) return;
-        } else if (lastWeatherSuccessAt != 0 && now - lastWeatherSuccessAt < WEATHER_REFRESH_MS) {
+        if (weatherFailures == 0 && lastWeatherSuccessAt != 0 && now - lastWeatherSuccessAt < WEATHER_REFRESH_MS) {
             return;
         }
         fetchOnlineWeather(lastFetchLat, lastFetchLon);
@@ -360,7 +400,10 @@ public class CarThermometerWatcher implements SensorEventListener {
     public void fetchOnlineWeather(double latitude, double longitude) {
         if (!isOnlineWeatherEnabled() || weatherFetching) return;
         if (latitude == 0.0 && longitude == 0.0) return;
-        lastWeatherAttemptAt = SystemClock.elapsedRealtime();
+        long now = SystemClock.elapsedRealtime();
+        if (stopped || !retryDue(weatherFailures, now - lastWeatherAttemptAt)) return;
+        final int generation = weatherGeneration;
+        lastWeatherAttemptAt = now;
         weatherFetching = true;
         lastFetchLat = latitude;
         lastFetchLon = longitude;
@@ -384,17 +427,18 @@ public class CarThermometerWatcher implements SensorEventListener {
         try {
             // Forecast and reverse-geocode depend only on (lat, lon) so they run concurrently.
             final Future<String> cityFuture = needCity
-                    ? exec.submit(() -> resolveCityName(latitude, longitude))
+                    ? exec.submit(() -> acceptsWeather(generation) ? resolveCityName(latitude, longitude) : "")
                     : null;
             exec.execute(() -> {
                 try {
+                    if (!acceptsWeather(generation)) return;
                     String urlStr = String.format(Locale.US,
                             "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&current_weather=true",
                             latitude, longitude);
                     HttpResult resp = httpGet(urlStr, 4000, reqEtag, reqLastMod);
                     if (resp.code == HttpURLConnection.HTTP_NOT_MODIFIED && !Float.isNaN(lastWeatherTempC)) {
                         String city = cityFuture != null ? awaitCity(cityFuture, knownCity) : knownCity;
-                        pollHandler.post(() -> onWeatherResult(lastWeatherTempC, lastWeatherCondition, city,
+                        pollHandler.post(() -> onWeatherResult(generation, lastWeatherTempC, lastWeatherCondition, city,
                                 latitude, longitude, cellKey, resp.etag, resp.lastModified));
                         return;
                     }
@@ -405,14 +449,14 @@ public class CarThermometerWatcher implements SensorEventListener {
                             final float temp = (float) cw.getDouble("temperature");
                             final String condition = mapWeatherCode(cw.optInt("weathercode", 0));
                             final String city = cityFuture != null ? awaitCity(cityFuture, "") : knownCity;
-                            pollHandler.post(() -> onWeatherResult(temp, condition, city,
+                            pollHandler.post(() -> onWeatherResult(generation, temp, condition, city,
                                     latitude, longitude, cellKey, resp.etag, resp.lastModified));
                             return;
                         }
                     }
                 } catch (Exception ignored) {}
                 if (cityFuture != null) cityFuture.cancel(true);
-                pollHandler.post(this::onWeatherFailed); // reached on any failure
+                pollHandler.post(() -> { if (acceptsWeather(generation)) onWeatherFailed(); }); // reached on any failure
             });
         } catch (Exception ignored) {
             weatherFetching = false;
@@ -483,8 +527,9 @@ public class CarThermometerWatcher implements SensorEventListener {
     }
 
     /** Runs on the main thread: all weather fields change together. */
-    private void onWeatherResult(float tempC, String condition, String city, double lat, double lon,
+    private void onWeatherResult(int generation, float tempC, String condition, String city, double lat, double lon,
                                  String cellKey, String etag, String lastModified) {
+        if (!acceptsWeather(generation)) return;
         weatherFetching = false;
         if (stopped) return;
         if (!UnitMath.isPlausibleOutsideCelsius(tempC)) {
@@ -867,7 +912,7 @@ public class CarThermometerWatcher implements SensorEventListener {
         if (Float.isNaN(rawC[i])) return false;
         long age = SystemClock.elapsedRealtime() - readAt[i];
         if (s == Source.VEHICLE) return age <= VEHICLE_MAX_AGE_MS;
-        if (s == Source.WEATHER) return age <= WEATHER_MAX_AGE_MS;
+        if (s == Source.WEATHER) return isOnlineWeatherEnabled() && age <= WEATHER_MAX_AGE_MS;
         return true;
     }
 
@@ -922,6 +967,7 @@ public class CarThermometerWatcher implements SensorEventListener {
 
     public void stop() {
         stopped = true;
+        weatherGeneration++;
         vehicleScanInFlight = false;
         weatherFetching = false; // a pending result is discarded with the handler queue
         pollHandler.removeCallbacksAndMessages(null);

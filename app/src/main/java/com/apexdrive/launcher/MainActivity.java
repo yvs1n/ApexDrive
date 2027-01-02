@@ -63,6 +63,8 @@ import com.apexdrive.launcher.services.CarThermometerWatcher;
 import com.apexdrive.launcher.services.SantaFeAcDecoder;
 import com.apexdrive.launcher.services.TopwayBtManager;
 import com.apexdrive.launcher.services.TopwayRadio;
+import com.apexdrive.launcher.services.PlaybackPolicy;
+import com.apexdrive.launcher.services.PriorityRetry;
 import com.apexdrive.launcher.services.TwBus;
 import com.apexdrive.launcher.services.TwCarData;
 import com.apexdrive.launcher.services.GpsTelemetryManager;
@@ -71,9 +73,10 @@ import com.apexdrive.launcher.services.MediaSyncService;
 import com.apexdrive.launcher.services.NotificationAccess;
 import com.apexdrive.launcher.utils.GeoFormat;
 import com.apexdrive.launcher.utils.Notifier;
-import com.apexdrive.launcher.utils.HeadUnitReport;
 import com.apexdrive.launcher.utils.PreferenceHelper;
 import com.apexdrive.launcher.utils.SunTimes;
+import com.apexdrive.launcher.utils.ThemeMode;
+import com.apexdrive.launcher.utils.UnitMath;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -101,6 +104,7 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvAcDriverTemp, tvAcPassengerTemp, tvAcModes, tvAcAirflow;
     private View acDriverZone, acPassengerZone, acFanRow;
     private final android.graphics.drawable.GradientDrawable[] acFanBarDrawables = new android.graphics.drawable.GradientDrawable[8];
+    private int acHudGeneration = 0;
     private Typeface cachedFontMedium, cachedFontSemibold;
     private final Runnable hideAcHudRunnable = this::hideAcHud;
 
@@ -124,7 +128,7 @@ public class MainActivity extends AppCompatActivity {
     private TextView activeBtManagerInfo;
     private LinearLayout activeScanList;
     private TextView activeScanHeader;
-    private int priorityConnectAttempts = 0;
+    private final PriorityRetry priorityRetry = new PriorityRetry();
     private boolean userManuallyChoseBt = false;
     private final Runnable priorityConnectRetry = this::maybeAutoConnectPriorityPhone;
 
@@ -158,6 +162,9 @@ public class MainActivity extends AppCompatActivity {
     private TextView btnSelectDriverPhone;
     private String settingsGroup = "Phone";
     private boolean isRadioPlaying = false;
+    private boolean lastMediaWasRadio = false;
+    private boolean appsLoaded = false;
+    private ReportController reportController;
 
     private TextView tvNavHeadingBig, tvNavAccuracy, tvNavTripDist, tvNavTripDuration;
     private String lastHeadingText = "–";
@@ -205,8 +212,11 @@ public class MainActivity extends AppCompatActivity {
             setContentView(R.layout.activity_main);
             notifier = new Notifier(this);
             notifier.setSkin(skin);
+            reportController = new ReportController(this, notifier);
             initViews();
             applyLook(false);
+            // appRoot paints the full canvas/wallpaper; drop windowBackground to avoid 1x full-screen Mali-400 overdraw.
+            getWindow().setBackgroundDrawable(null);
             initNavigation();
             initClock();
             checkPermissions();
@@ -220,7 +230,7 @@ public class MainActivity extends AppCompatActivity {
             initTopwayBt();
 
             android.content.SharedPreferences display = getSharedPreferences("ad_display", MODE_PRIVATE);
-            int restoreTab = display.getInt("reopen_tab", -1);
+            int restoreTab = display.getInt("reopen_tab", savedInstanceState == null ? -1 : savedInstanceState.getInt("active_tab", -1));
             if (display.getBoolean("reopen_settings", false)) {
                 restoreTab = SCREEN_SETUP;
             }
@@ -439,7 +449,7 @@ public class MainActivity extends AppCompatActivity {
         tvCarPlayProtocol = viewDash.findViewById(R.id.tvCarPlayProtocol);
 
         View tileNowPlaying = viewDash.findViewById(R.id.tileNowPlaying);
-        if (tileNowPlaying != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+        if (tileNowPlaying != null) {
             tileNowPlaying.setClipToOutline(true);
             tileNowPlaying.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
         }
@@ -514,7 +524,7 @@ public class MainActivity extends AppCompatActivity {
         btnMediaPlayPause = viewDash.findViewById(R.id.btnMediaPlayPause);
 
         viewDash.findViewById(R.id.btnMediaPrev).setOnClickListener(v -> {
-            if (isRadioPlaying && topwayRadio != null && TopwayRadio.isAvailable()) {
+            if (lastMediaWasRadio && topwayRadio != null && TopwayRadio.isAvailable()) {
                 topwayRadio.seek(false);
             } else {
                 MediaSyncService.sendMediaKey(this, KeyEvent.KEYCODE_MEDIA_PREVIOUS);
@@ -522,41 +532,18 @@ public class MainActivity extends AppCompatActivity {
         });
 
         btnMediaPlayPause.setOnClickListener(v -> {
-            if (isRadioPlaying) {
-                isRadioPlaying = false;
-                Button btnRadio = viewAudio != null ? viewAudio.findViewById(R.id.btnRadioPlay) : null;
-                if (btnRadio != null) btnRadio.setText("Play radio");
-                setRadioButtonIcon(false);
-                TextView tvPreset = viewAudio != null ? viewAudio.findViewById(R.id.tvAudioPresetBadge) : null;
-                if (tvPreset != null) tvPreset.setText("Standby");
-                sendRadioHardwarePauseBroadcasts();
-                MediaSyncService.pauseAllMedia(this);
-                setPlayState(false);
-            } else if (tvTrackTitle != null && tvTrackTitle.getText() != null && tvTrackTitle.getText().toString().startsWith("FM ")) {
-                isRadioPlaying = true;
-                Button btnRadio = viewAudio != null ? viewAudio.findViewById(R.id.btnRadioPlay) : null;
-                if (btnRadio != null) btnRadio.setText("Pause radio");
-                setRadioButtonIcon(true);
-                TextView tvFreq = viewAudio != null ? viewAudio.findViewById(R.id.tvRadioFreq) : null;
-                String freq = tvFreq != null ? tvFreq.getText().toString()
-                        : TopwayRadio.formatTenKhzToMhz(prefHelper.getRadioFreqTenKhz());
-                TextView tvPreset = viewAudio != null ? viewAudio.findViewById(R.id.tvAudioPresetBadge) : null;
-                if (tvPreset != null) tvPreset.setText("Active · " + freq + " MHz");
-                sendRadioHardwareBroadcasts(freq);
-                setPlayState(true);
-            } else {
-                MediaSyncService.togglePlayPause(this);
-            }
+            if (lastMediaWasRadio) toggleRadio();
+            else MediaSyncService.togglePlayPause(this);
         });
 
         btnMediaPlayPause.setOnLongClickListener(v -> {
-            MediaSyncService.pauseAllMedia(this);
-            notifier.show(Notifier.Kind.INFO, "Media paused");
+            if (isRadioPlaying) toggleRadio();
+            else if (!lastMediaWasRadio) MediaSyncService.pauseAllMedia(this);
             return true;
         });
 
         viewDash.findViewById(R.id.btnMediaNext).setOnClickListener(v -> {
-            if (isRadioPlaying && topwayRadio != null && TopwayRadio.isAvailable()) {
+            if (lastMediaWasRadio && topwayRadio != null && TopwayRadio.isAvailable()) {
                 topwayRadio.seek(true);
             } else {
                 MediaSyncService.sendMediaKey(this, KeyEvent.KEYCODE_MEDIA_NEXT);
@@ -698,10 +685,11 @@ public class MainActivity extends AppCompatActivity {
             prioRow.setOnClickListener(v -> {
                 boolean next = !prefHelper.isBtPriorityExclusive();
                 prefHelper.setBtPriorityExclusive(next);
+                if (!next) cancelPrioritySwitch();
                 refreshOtherPhones();
                 if (next) {
                     userManuallyChoseBt = false;
-                    priorityConnectAttempts = 0;
+                    priorityRetry.reset();
                     maybeAutoConnectPriorityPhone();
                 }
                 notifier.show(Notifier.Kind.OK, next ? "Priority lock enabled" : "Priority lock off",
@@ -946,7 +934,7 @@ public class MainActivity extends AppCompatActivity {
         final Button btnRadioPlay = viewAudio.findViewById(R.id.btnRadioPlay);
 
         View audioArtFrame = viewAudio.findViewById(R.id.audioArtFrame);
-        if (audioArtFrame != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+        if (audioArtFrame != null) {
             audioArtFrame.setClipToOutline(true);
             audioArtFrame.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
         }
@@ -973,36 +961,7 @@ public class MainActivity extends AppCompatActivity {
         });
 
         if (btnRadioPlay != null) {
-            btnRadioPlay.setOnClickListener(v -> {
-                if (!isRadioPlaying) {
-                    isRadioPlaying = true;
-                    btnRadioPlay.setText("Pause radio");
-                    setRadioButtonIcon(true);
-                    if (tvPreset != null) {
-                        tvPreset.setText("Active · " + tvFreq.getText() + " MHz");
-                    }
-
-                    // 1. Wake up vendor radio hardware tuner IC in background without switching away from launcher
-                    sendRadioHardwareBroadcasts(tvFreq.getText().toString());
-
-                    // 2. Update dashboard track display
-                    setTrackText("FM " + tvFreq.getText() + " MHz", "Radio");
-                    if (btnMediaPlayPause != null) setPlayState(true);
-
-                    notifier.show(Notifier.Kind.INFO, "Radio playing", tvFreq.getText() + " MHz");
-                } else {
-                    isRadioPlaying = false;
-                    btnRadioPlay.setText("Play radio");
-                    setRadioButtonIcon(false);
-                    if (tvPreset != null) {
-                        tvPreset.setText("Standby");
-                    }
-                    sendRadioHardwarePauseBroadcasts();
-                    MediaSyncService.pauseAllMedia(this);
-                    if (btnMediaPlayPause != null) setPlayState(false);
-                    notifier.show(Notifier.Kind.INFO, "Radio paused");
-                }
-            });
+            btnRadioPlay.setOnClickListener(v -> toggleRadio());
 
             // Long press to open full tuner app if user explicitly wants full-screen controls
             btnRadioPlay.setOnLongClickListener(v -> {
@@ -1020,14 +979,14 @@ public class MainActivity extends AppCompatActivity {
 
         // Transport mirrors the Home now-playing tile.
         viewAudio.findViewById(R.id.btnAudioPrev).setOnClickListener(v -> {
-            if (isRadioPlaying && topwayRadio != null && TopwayRadio.isAvailable()) {
+            if (lastMediaWasRadio && topwayRadio != null && TopwayRadio.isAvailable()) {
                 topwayRadio.seek(false);
             } else {
                 MediaSyncService.sendMediaKey(this, KeyEvent.KEYCODE_MEDIA_PREVIOUS);
             }
         });
         viewAudio.findViewById(R.id.btnAudioNext).setOnClickListener(v -> {
-            if (isRadioPlaying && topwayRadio != null && TopwayRadio.isAvailable()) {
+            if (lastMediaWasRadio && topwayRadio != null && TopwayRadio.isAvailable()) {
                 topwayRadio.seek(true);
             } else {
                 MediaSyncService.sendMediaKey(this, KeyEvent.KEYCODE_MEDIA_NEXT);
@@ -1059,16 +1018,19 @@ public class MainActivity extends AppCompatActivity {
                 notifier.show(Notifier.Kind.CAUTION, "No phone connected", "Pair or reconnect a phone to stream audio");
                 showDeviceSelectorDialog(false);
             } else if (TwCarData.isAvailable()) {
+                lastMediaWasRadio = false;
                 if (isRadioPlaying) {
                     isRadioPlaying = false;
-                    sendRadioHardwarePauseBroadcasts();
+                    if (topwayRadio != null) topwayRadio.pause(this);
                     if (btnRadioPlay != null) btnRadioPlay.setText("Play radio");
                     setRadioButtonIcon(false);
                     if (tvPreset != null) tvPreset.setText("Standby");
+                    setPlayState(false);
                 }
                 MediaSyncService.openTopwayBtMusic(this);
                 notifier.show(Notifier.Kind.INFO, "Bluetooth audio");
             } else {
+                lastMediaWasRadio = false;
                 notifier.show(Notifier.Kind.INFO, "Bluetooth audio");
             }
         });
@@ -1103,11 +1065,6 @@ public class MainActivity extends AppCompatActivity {
                 prefHelper.setRadioFreqTenKhz(next);
                 String freqStr = TopwayRadio.formatTenKhzToMhz(next);
                 tvFreq.setText(freqStr);
-                if (isRadioPlaying) {
-                    if (tvPreset != null) tvPreset.setText("Active · " + freqStr + " MHz");
-                    if (tvTrackTitle != null) setTrackText("FM " + freqStr + " MHz", null);
-                    sendRadioTuneBroadcasts(freqStr);
-                }
             } catch (Exception ignored) {}
         });
         btnScanDown.setOnLongClickListener(v -> {
@@ -1132,11 +1089,6 @@ public class MainActivity extends AppCompatActivity {
                 prefHelper.setRadioFreqTenKhz(next);
                 String freqStr = TopwayRadio.formatTenKhzToMhz(next);
                 tvFreq.setText(freqStr);
-                if (isRadioPlaying) {
-                    if (tvPreset != null) tvPreset.setText("Active · " + freqStr + " MHz");
-                    if (tvTrackTitle != null) setTrackText("FM " + freqStr + " MHz", null);
-                    sendRadioTuneBroadcasts(freqStr);
-                }
             } catch (Exception ignored) {}
         });
         btnScanUp.setOnLongClickListener(v -> {
@@ -1152,6 +1104,8 @@ public class MainActivity extends AppCompatActivity {
     private void setupAppsWidgets() {
         GridView gvApps = viewApps.findViewById(R.id.gvApps);
         EditText etSearch = viewApps.findViewById(R.id.etSearchApps);
+        View btnClear = viewApps.findViewById(R.id.btnClearAppSearch);
+        View btnReset = viewApps.findViewById(R.id.btnResetAppSearch);
 
         appsAdapter = new AppsGridAdapter(this, new ArrayList<>(), bgExecutor);
         gvApps.setAdapter(appsAdapter);
@@ -1159,17 +1113,53 @@ public class MainActivity extends AppCompatActivity {
         appsAdapter.setOnAppClickListener(this::onAppItemClicked);
         gvApps.setOnItemClickListener((parent, view, position, id) -> onAppItemClicked(appsAdapter.getItem(position)));
 
+        View.OnClickListener clearAction = v -> {
+            if (etSearch != null) etSearch.setText("");
+        };
+        if (btnClear != null) btnClear.setOnClickListener(clearAction);
+        if (btnReset != null) btnReset.setOnClickListener(clearAction);
+
+        appsLoaded = false;
+        updateAppsEmptyState("");
         loadInstalledAppsAsync();
 
         etSearch.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                String q = s != null ? s.toString() : "";
+                if (btnClear != null) btnClear.setVisibility(q.isEmpty() ? View.GONE : View.VISIBLE);
                 if (appsAdapter != null) {
-                    appsAdapter.filter(s.toString());
+                    appsAdapter.filter(q);
                 }
+                updateAppsEmptyState(q);
             }
             @Override public void afterTextChanged(Editable s) {}
         });
+    }
+
+    private void updateAppsEmptyState(String query) {
+        if (viewApps == null) return;
+        View emptyBox = viewApps.findViewById(R.id.appsEmptyState);
+        TextView tvTitle = viewApps.findViewById(R.id.tvAppsEmptyTitle);
+        View btnReset = viewApps.findViewById(R.id.btnResetAppSearch);
+        if (emptyBox == null) return;
+        int count = appsAdapter != null ? appsAdapter.getCount() : 0;
+        if (count > 0) {
+            emptyBox.setVisibility(View.GONE);
+            return;
+        }
+        emptyBox.setVisibility(View.VISIBLE);
+        String trimmed = query != null ? query.trim() : "";
+        if (!appsLoaded) {
+            if (tvTitle != null) tvTitle.setText("Loading apps…");
+            if (btnReset != null) btnReset.setVisibility(View.GONE);
+        } else if (!trimmed.isEmpty()) {
+            if (tvTitle != null) tvTitle.setText("No apps match \"" + trimmed + "\"");
+            if (btnReset != null) btnReset.setVisibility(View.VISIBLE);
+        } else {
+            if (tvTitle != null) tvTitle.setText("No installed apps found");
+            if (btnReset != null) btnReset.setVisibility(View.GONE);
+        }
     }
 
     private void onAppItemClicked(AppInfo app) {
@@ -1222,7 +1212,10 @@ public class MainActivity extends AppCompatActivity {
             final List<AppInfo> apps = loadInstalledApps();
             runOnUiThread(() -> {
                 if (!isFinishing() && appsAdapter != null) {
+                    appsLoaded = true;
                     appsAdapter.updateData(apps);
+                    EditText et = viewApps != null ? viewApps.findViewById(R.id.etSearchApps) : null;
+                    updateAppsEmptyState(et != null && et.getText() != null ? et.getText().toString() : "");
                 }
             });
         });
@@ -1287,6 +1280,7 @@ public class MainActivity extends AppCompatActivity {
                     thermometerWatcher.triggerImmediateLocationWeatherSync();
                     notifier.show(Notifier.Kind.OK, "Online GPS weather enabled");
                 } else {
+                    if (thermometerWatcher != null) thermometerWatcher.disableWeather();
                     notifier.show(Notifier.Kind.INFO, "Online GPS weather disabled");
                 }
             });
@@ -1351,7 +1345,7 @@ public class MainActivity extends AppCompatActivity {
             saveActiveTabForRecreate();
             recreate();
         });
-        onSettingsRow(R.id.rowSetReport, this::showHeadUnitReport);
+        onSettingsRow(R.id.rowSetReport, () -> reportController.show(thermometerWatcher != null && thermometerWatcher.hasReading()));
         onSettingsRow(R.id.rowSetButtonTest, this::showButtonTestDialog);
         // About is filled by refreshAbout() each time it is opened.
     }
@@ -1387,6 +1381,8 @@ public class MainActivity extends AppCompatActivity {
             }
             if (page != null) page.setVisibility(on ? View.VISIBLE : View.GONE);
         }
+        android.widget.ScrollView contentScroll = settingsView(R.id.settingsContentScroll);
+        if (contentScroll != null) contentScroll.scrollTo(0, 0);
         if ("About".equals(key)) refreshAbout();
     }
 
@@ -1399,7 +1395,6 @@ public class MainActivity extends AppCompatActivity {
         aboutLoading = true;
         final AboutInfo.Live live = new AboutInfo.Live();
         live.phone = tvHeaderBluetooth != null ? String.valueOf(tvHeaderBluetooth.getText()) : "";
-        if (CarPlayLink.isActive()) live.phone = live.phone + " · " + AboutInfo.or(CarPlayLink.kind(), "CarPlay") + " linked";
         live.temperature = tvWeatherText != null ? String.valueOf(tvWeatherText.getText()) : "";
         live.location = lastLocationText;
         if (gpsManager != null) {
@@ -1415,11 +1410,19 @@ public class MainActivity extends AppCompatActivity {
         live.radioPackage = prefHelper.getRadioPackage();
         final Context app = getApplicationContext();
         new Thread(() -> {
-            final List<AboutInfo.Section> sections = AboutInfo.collect(app, live);
+            List<AboutInfo.Section> collected = null;
+            try {
+                if (CarPlayLink.isActive()) {
+                    live.phone = live.phone + " · " + AboutInfo.or(CarPlayLink.kind(), "CarPlay") + " linked";
+                }
+                collected = AboutInfo.collect(app, live);
+            } catch (Throwable ignored) {
+            }
+            final List<AboutInfo.Section> sections = collected;
             runOnUiThread(() -> {
                 aboutLoading = false;
                 LinearLayout list = settingsView(R.id.aboutList);
-                if (isFinishing() || list == null) return;
+                if (isFinishing() || list == null || sections == null) return;
                 list.removeAllViews();
                 LayoutInflater inflater = getLayoutInflater();
                 for (AboutInfo.Section section : sections) {
@@ -1587,6 +1590,8 @@ public class MainActivity extends AppCompatActivity {
 
     private void resetTrip() {
         if (gpsManager != null) {
+            final double prevDistMeters = gpsManager.getTripDistanceMeters();
+            final long prevMovingMillis = gpsManager.getTripMovingMillis();
             gpsManager.resetTrip();
             String distText = isMph() ? "Trip 0.0 mi" : "Trip 0.0 km";
             if (tvTripDistance != null) tvTripDistance.setText(distText);
@@ -1595,86 +1600,17 @@ public class MainActivity extends AppCompatActivity {
             if (tvNavTripDuration != null) tvNavTripDuration.setText("0 min");
             lastTripDistText = distText;
             lastTripDurationText = "0 min";
-            notifier.show(Notifier.Kind.OK, "Trip reset");
-        }
-    }
-
-    /**
-     * Collects the head unit report on a worker thread, saves it and shows it. Head units keep
-     * the phone connection and outside temperature in vendor places; this shows where.
-     */
-    private void showHeadUnitReport() {
-        showHeadUnitReport(false);
-    }
-
-    /** @param listenToCar also record the TW car-data messages for 20 s (TW head units only) */
-    private void showHeadUnitReport(final boolean listenToCar) {
-        notifier.show(Notifier.Kind.INFO, "Making the report",
-                listenToCar ? "Listening NOW for 20s — wait 3s, then twist AC & press buttons" : "This takes a few seconds");
-        final String bt = btWatcher != null ? btWatcher.getDiagnostics() : "Bluetooth watcher not running\n";
-        final String temp = thermometerWatcher != null ? thermometerWatcher.getDiagnostics() : "Thermometer not running\n";
-        final Context app = getApplicationContext();
-        new Thread(() -> {
-            String twSection = "";
-            if (listenToCar) {
-                // Capture TWUtil FIRST (0 ms delay) so driver actions during seconds 4-20 are never missed while zipping!
-                String capture = TwCarData.capture(20000);
-                java.io.File dir = app.getExternalFilesDir(null);
-                if (dir == null) dir = app.getFilesDir();
-                java.io.File existingZip = new java.io.File(dir, HeadUnitReport.EXPORT_ZIP);
-                StringBuilder export = new StringBuilder();
-                java.io.File zip;
-                if (existingZip.exists() && existingZip.length() > 1024 * 1024) {
-                    zip = existingZip;
-                    export.append("(reused existing ").append(existingZip.length() / 1024).append(" KB zip)\n");
-                } else {
-                    zip = HeadUnitReport.exportVendorApps(app, export);
-                }
-                twSection = "\n== Car data (TWUtil) ==\n" + capture
-                        + AcOverlayService.getDiagnostics(app)
-                        + "\n== Vendor apps exported ==\n"
-                        + (zip != null ? zip.getAbsolutePath() + "\n" : "nothing exported\n") + export;
-            } else if (TwCarData.isAvailable()) {
-                twSection = "\n== Car data (TWUtil session) ==\n"
-                        + com.apexdrive.launcher.services.TwBus.getInstance().getSessionSummary()
-                        + AcOverlayService.getDiagnostics(app);
+            if (prevDistMeters > 0.0 || prevMovingMillis > 0L) {
+                notifier.show(Notifier.Kind.OK, "Trip reset", null, "Undo", () -> {
+                    if (gpsManager != null) {
+                        gpsManager.restoreTrip(prevDistMeters, prevMovingMillis);
+                        notifier.show(Notifier.Kind.INFO, "Trip restored");
+                    }
+                });
+            } else {
+                notifier.show(Notifier.Kind.OK, "Trip reset");
             }
-            final String report = twSection + HeadUnitReport.build(app, bt, temp);
-            final java.io.File file = HeadUnitReport.save(app, report);
-            runOnUiThread(() -> {
-                if (isFinishing()) return;
-                TextView body = new TextView(this);
-                body.setText(report);
-                body.setTextSize(12);
-                body.setTypeface(android.graphics.Typeface.MONOSPACE);
-                body.setTextIsSelectable(true);
-                int pad = Math.round(16 * getResources().getDisplayMetrics().density);
-                body.setPadding(pad, pad, pad, pad);
-                android.widget.ScrollView scroll = new android.widget.ScrollView(this);
-                scroll.addView(body);
-                AlertDialog.Builder b = new AlertDialog.Builder(this)
-                        .setTitle(file != null ? "Saved to " + file.getAbsolutePath() : "Head unit report")
-                        .setView(scroll)
-                        .setNegativeButton("Close", null);
-                Intent share = new Intent(Intent.ACTION_SEND)
-                        .setType("text/plain")
-                        .putExtra(Intent.EXTRA_SUBJECT, "ApexDrive head unit report")
-                        .putExtra(Intent.EXTRA_TEXT, report.length() > 90000 ? report.substring(0, 90000) : report);
-                if (share.resolveActivity(getPackageManager()) != null) {
-                    b.setPositiveButton("Share", (d, w) -> {
-                        try {
-                            startActivity(Intent.createChooser(share, "Send report"));
-                        } catch (Exception e) {
-                            notifier.show(Notifier.Kind.ALERT, "Can't share the report", "Copy it from " + (file != null ? file.getAbsolutePath() : "the screen"));
-                        }
-                    });
-                }
-                if (!listenToCar && TwCarData.isAvailable()) {
-                    b.setNeutralButton("Listen to car", (d, w) -> showHeadUnitReport(true));
-                }
-                b.show();
-            });
-        }, "HeadUnitReport").start();
+        }
     }
 
     private void showButtonTestDialog() {
@@ -2057,6 +1993,12 @@ public class MainActivity extends AppCompatActivity {
     private void initAcHud() {
         acHudOverlay = findViewById(R.id.acHudOverlay);
         if (acHudOverlay != null) {
+            android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+            android.view.ViewGroup.LayoutParams lp = acHudOverlay.getLayoutParams();
+            if (lp != null) {
+                lp.width = Math.min(dp(760), Math.max(dp(320), dm.widthPixels - dp(32)));
+                acHudOverlay.setLayoutParams(lp);
+            }
             tvAcDriverTemp = acHudOverlay.findViewById(R.id.tvAcDriverTemp);
             tvAcPassengerTemp = acHudOverlay.findViewById(R.id.tvAcPassengerTemp);
             tvAcModes = acHudOverlay.findViewById(R.id.tvAcModes);
@@ -2118,11 +2060,16 @@ public class MainActivity extends AppCompatActivity {
         }
 
         clockHandler.removeCallbacks(hideAcHudRunnable);
+        acHudGeneration++;
+        acHudOverlay.animate().cancel();
         if (acHudOverlay.getVisibility() != View.VISIBLE) {
             acHudOverlay.setAlpha(0f);
             acHudOverlay.setTranslationY(dp(20));
             acHudOverlay.setVisibility(View.VISIBLE);
             acHudOverlay.animate().alpha(1f).translationY(0f).setDuration(160L).start();
+        } else {
+            acHudOverlay.setAlpha(1f);
+            acHudOverlay.setTranslationY(0f);
         }
         clockHandler.postDelayed(hideAcHudRunnable, 3200L);
     }
@@ -2130,9 +2077,12 @@ public class MainActivity extends AppCompatActivity {
     private void hideAcHud() {
         clockHandler.removeCallbacks(hideAcHudRunnable);
         if (acHudOverlay == null || acHudOverlay.getVisibility() != View.VISIBLE) return;
+        final int gen = acHudGeneration;
         acHudOverlay.animate().alpha(0f).translationY(dp(12)).setDuration(180L)
                 .withEndAction(() -> {
-                    if (acHudOverlay != null) acHudOverlay.setVisibility(View.GONE);
+                    if (acHudOverlay != null && acHudGeneration == gen) {
+                        acHudOverlay.setVisibility(View.GONE);
+                    }
                 }).start();
     }
 
@@ -2152,6 +2102,12 @@ public class MainActivity extends AppCompatActivity {
         TopwayBtManager.getInstance().addListener(topwayBtListener);
     }
 
+    private void cancelPrioritySwitch() {
+        clockHandler.removeCallbacks(priorityConnectRetry);
+        TopwayBtManager.getInstance().cancelPendingSwitch();
+        priorityRetry.reset();
+    }
+
     private void maybeAutoConnectPriorityPhone() {
         if (userManuallyChoseBt || !TopwayBtManager.isAvailable()) return;
         TopwayBtManager mgr = TopwayBtManager.getInstance();
@@ -2167,13 +2123,12 @@ public class MainActivity extends AppCompatActivity {
                 mgr.getPairedDevices()
         );
         if (action == TopwayBtManager.AutoConnectAction.ALREADY_CONNECTED) {
-            priorityConnectAttempts = 0;
+            priorityRetry.reset();
             clockHandler.removeCallbacks(priorityConnectRetry);
             return;
         }
         if (action == TopwayBtManager.AutoConnectAction.NONE) return;
-        if (priorityConnectAttempts >= 3) return;
-        priorityConnectAttempts++;
+        if (!priorityRetry.acquire(prioMac, android.os.SystemClock.elapsedRealtime())) return;
 
         if (action == TopwayBtManager.AutoConnectAction.SWITCH_TO_PRIORITY) {
             mgr.switchToDevice(prioMac);
@@ -2181,14 +2136,14 @@ public class MainActivity extends AppCompatActivity {
             mgr.connectDevice(prioMac);
         }
         clockHandler.removeCallbacks(priorityConnectRetry);
-        clockHandler.postDelayed(priorityConnectRetry, 6000L);
+        clockHandler.postDelayed(priorityConnectRetry, PriorityRetry.INTERVAL_MS);
     }
 
     private void showTopwayDeviceOptionsDialog(final TopwayBtManager.Device dev) {
         if (isFinishing() || dev == null) return;
         TopwayBtManager mgr = TopwayBtManager.getInstance();
-        boolean isConn = mgr.isConnected() && dev.mac.equals(TopwayBtManager.normalizeMac(mgr.getConnectedMac()));
-        boolean isPrio = dev.mac.equals(TopwayBtManager.normalizeMac(prefHelper.getSelectedDriverDevice()));
+        boolean isConn = mgr.isConnected() && TopwayBtManager.sameMac(dev.mac, mgr.getConnectedMac());
+        boolean isPrio = TopwayBtManager.sameMac(dev.mac, prefHelper.getSelectedDriverDevice());
 
         List<String> opts = new ArrayList<>();
         opts.add(isConn ? "Disconnect" : "Connect now");
@@ -2215,16 +2170,19 @@ public class MainActivity extends AppCompatActivity {
                         prefHelper.setSelectedDriverDevice(dev.mac, dev.name);
                         prefHelper.setBtPriorityAutoConnect(true);
                         userManuallyChoseBt = false;
-                        priorityConnectAttempts = 0;
+                        priorityRetry.reset();
                         if (btnSelectDriverPhone != null) btnSelectDriverPhone.setText(dev.name);
                         refreshOtherPhones();
-                        if (!isConn) {
+                        if (!isConn && priorityRetry.acquire(dev.mac, android.os.SystemClock.elapsedRealtime())) {
+                            clockHandler.removeCallbacks(priorityConnectRetry);
+                            clockHandler.postDelayed(priorityConnectRetry, PriorityRetry.INTERVAL_MS);
                             if (mgr.isConnected()) mgr.switchToDevice(dev.mac);
                             else mgr.connectDevice(dev.mac);
                         }
                         notifier.show(Notifier.Kind.OK, dev.name + " set as priority",
                                 "Car will auto-connect to this phone first");
                     } else if (picked.startsWith("Clear")) {
+                        cancelPrioritySwitch();
                         prefHelper.setSelectedDriverDevice("", "");
                         if (btnSelectDriverPhone != null) btnSelectDriverPhone.setText("Not chosen");
                         refreshOtherPhones();
@@ -2241,7 +2199,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void confirmDeleteTopwayDevice(final TopwayBtManager.Device dev) {
         if (isFinishing() || dev == null) return;
-        final boolean isPrio = dev.mac.equals(TopwayBtManager.normalizeMac(prefHelper.getSelectedDriverDevice()));
+        final boolean isPrio = TopwayBtManager.sameMac(dev.mac, prefHelper.getSelectedDriverDevice());
         new AlertDialog.Builder(this)
                 .setTitle("Delete " + dev.name + "?")
                 .setMessage("Removes this phone from the car's Bluetooth module.")
@@ -2262,8 +2220,7 @@ public class MainActivity extends AppCompatActivity {
     private void confirmDeleteAndroidDevice(final BluetoothDevice dev, final String name,
                                             final LinearLayout deviceContainer, final int[] accentHolder) {
         if (isFinishing() || dev == null) return;
-        final String mac = TopwayBtManager.normalizeMac(dev.getAddress());
-        final boolean isPrio = !mac.isEmpty() && mac.equals(TopwayBtManager.normalizeMac(prefHelper.getSelectedDriverDevice()));
+        final boolean isPrio = TopwayBtManager.sameMac(dev.getAddress(), prefHelper.getSelectedDriverDevice());
         new AlertDialog.Builder(this)
                 .setTitle("Delete " + name + "?")
                 .setMessage("Unpairs this phone from Bluetooth.")
@@ -2497,6 +2454,12 @@ public class MainActivity extends AppCompatActivity {
     private void initTopwayRadio() {
         if (!TopwayRadio.isAvailable()) return;
         topwayRadio = new TopwayRadio(new TopwayRadio.Listener() {
+            @Override public void onFocusLost() {
+                runOnUiThread(() -> {
+                    if (!isDestroyed() && isRadioPlaying) toggleRadio();
+                });
+            }
+
             @Override
             public void onFrequencyChanged(int freq10kHz, String formattedMhz) {
                 prefHelper.setRadioFreqTenKhz(freq10kHz);
@@ -2526,86 +2489,64 @@ public class MainActivity extends AppCompatActivity {
         topwayRadio.start();
     }
 
-    private void sendRadioHardwareBroadcasts(String freqStr) {
-        int tenKhz = TopwayRadio.parseMhzToTenKhz(freqStr);
-        if (tenKhz > 0) prefHelper.setRadioFreqTenKhz(tenKhz);
-        if (topwayRadio != null && TopwayRadio.isAvailable()) {
-            topwayRadio.play(this, tenKhz > 0 ? tenKhz : prefHelper.getRadioFreqTenKhz());
+    private void toggleRadio() {
+        if (topwayRadio == null) {
+            launchRadioApp();
             return;
         }
-        try {
-            int freqKhz = 87500;
-            try {
-                freqKhz = (int) (Double.parseDouble(freqStr) * 1000);
-            } catch (Exception ignored) {}
-
-            // Fallback broadcasts for non-Topway head units
-            sendBroadcast(new Intent("com.ts.radio.start"));
-            sendBroadcast(new Intent("com.ts.radio.play"));
-            sendBroadcast(new Intent("com.ts.radio.tune").putExtra("freq", freqKhz));
-            sendBroadcast(new Intent("com.allwinner.radio.power"));
-            sendBroadcast(new Intent("com.allwinner.radio.play"));
-            sendBroadcast(new Intent("com.allwinner.radio.tune").putExtra("freq", freqKhz));
-            sendBroadcast(new Intent("com.microntek.radio.power"));
-            sendBroadcast(new Intent("com.microntek.radio.tune").putExtra("freq", freqKhz));
-            sendBroadcast(new Intent("com.microntek.media.key").putExtra("keycode", KeyEvent.KEYCODE_MEDIA_PLAY));
-            sendBroadcast(new Intent("com.syu.radio.play"));
-            sendBroadcast(new Intent("com.syu.radio.tune").putExtra("freq", freqKhz));
-            sendBroadcast(new Intent("action.hct.media.key").putExtra("keycode", KeyEvent.KEYCODE_MEDIA_PLAY));
-            sendBroadcast(new Intent("com.android.fm.play"));
-            sendBroadcast(new Intent("com.android.radio.PLAY"));
-        } catch (Exception ignored) {}
-    }
-
-    private void sendRadioTuneBroadcasts(String freqStr) {
-        int tenKhz = TopwayRadio.parseMhzToTenKhz(freqStr);
-        if (tenKhz > 0) prefHelper.setRadioFreqTenKhz(tenKhz);
-        if (topwayRadio != null && TopwayRadio.isAvailable() && tenKhz > 0) {
-            topwayRadio.tune(tenKhz);
-            return;
+        int freq = prefHelper.getRadioFreqTenKhz();
+        if (isRadioPlaying) {
+            if (!topwayRadio.pause(this)) {
+                notifier.show(Notifier.Kind.ALERT, "Could not confirm radio pause");
+                return;
+            }
+            isRadioPlaying = false;
+        } else {
+            if (!topwayRadio.play(this, freq)) {
+                notifier.show(Notifier.Kind.ALERT, "Tuner unavailable", "Open the radio app to check the connection");
+                return;
+            }
+            isRadioPlaying = true;
+            lastMediaWasRadio = true;
         }
-        try {
-            int freqKhz = (int) (Double.parseDouble(freqStr) * 1000);
-            sendBroadcast(new Intent("com.ts.radio.tune").putExtra("freq", freqKhz));
-            sendBroadcast(new Intent("com.microntek.radio.tune").putExtra("freq", freqKhz));
-            sendBroadcast(new Intent("com.allwinner.radio.tune").putExtra("freq", freqKhz));
-            sendBroadcast(new Intent("com.syu.radio.tune").putExtra("freq", freqKhz));
-        } catch (Exception ignored) {}
+        renderRadio();
     }
 
-    private void sendRadioHardwarePauseBroadcasts() {
-        if (topwayRadio != null && TopwayRadio.isAvailable()) {
-            topwayRadio.pause(this);
-            return;
+    private void renderRadio() {
+        String freq = TopwayRadio.formatTenKhzToMhz(prefHelper.getRadioFreqTenKhz());
+        setTrackText("FM " + freq + " MHz", "Radio");
+        setPlayState(isRadioPlaying);
+        setRadioButtonIcon(isRadioPlaying);
+        if (viewAudio != null) {
+            ((Button) viewAudio.findViewById(R.id.btnRadioPlay)).setText(isRadioPlaying ? "Pause radio" : "Play radio");
+            ((TextView) viewAudio.findViewById(R.id.tvAudioPresetBadge)).setText(isRadioPlaying ? "Tuner selected" : "Standby");
+            ((TextView) viewAudio.findViewById(R.id.tvAudioActiveSource)).setText("FM radio");
+            ((ImageView) viewAudio.findViewById(R.id.ivAudioAlbumArt)).setImageDrawable(null);
+            viewAudio.findViewById(R.id.ivAudioAlbumArtPlaceholder).setVisibility(View.VISIBLE);
         }
-        try {
-            sendBroadcast(new Intent("com.ts.radio.stop"));
-            sendBroadcast(new Intent("com.ts.radio.pause"));
-            sendBroadcast(new Intent("com.allwinner.radio.stop"));
-            sendBroadcast(new Intent("com.allwinner.radio.pause"));
-            sendBroadcast(new Intent("com.microntek.radio.stop"));
-            sendBroadcast(new Intent("com.microntek.media.key").putExtra("keycode", KeyEvent.KEYCODE_MEDIA_PAUSE));
-            sendBroadcast(new Intent("com.syu.radio.pause"));
-            sendBroadcast(new Intent("action.hct.media.key").putExtra("keycode", KeyEvent.KEYCODE_MEDIA_PAUSE));
-            sendBroadcast(new Intent("com.android.fm.stop"));
-        } catch (Exception ignored) {}
+        if (viewDash != null) {
+            ((TextView) viewDash.findViewById(R.id.tvTrackSource)).setText("FM radio");
+            ((ImageView) viewDash.findViewById(R.id.ivAlbumArt)).setImageDrawable(null);
+            viewDash.findViewById(R.id.ivAlbumArtPlaceholder).setVisibility(View.VISIBLE);
+        }
+        dashArtAppliedOnce = audioArtAppliedOnce = false;
+        lastDashArtBmp = lastAudioArtBmp = null;
     }
 
-    private static final String THEME_AUTO = "auto", THEME_DAY = "day", THEME_NIGHT = "night";
+    private static final String THEME_AUTO = ThemeMode.AUTO, THEME_DAY = ThemeMode.DAY, THEME_NIGHT = ThemeMode.NIGHT;
     /** Whether the theme in use was built as Night; compared with the clock to switch at sunset. */
     private boolean appliedNight;
 
     /** "auto", "day" or "night". Someone who already chose Day or Night keeps that choice. */
     private String themeMode() {
-        android.content.SharedPreferences d = getSharedPreferences("ad_display", MODE_PRIVATE);
-        String mode = d.getString("theme_mode", null);
-        if (mode != null) return mode;
-        return d.contains("night") ? (d.getBoolean("night", true) ? THEME_NIGHT : THEME_DAY) : THEME_AUTO;
+        return ThemeMode.fromPrefs(getSharedPreferences(ThemeMode.PREF_NAME, MODE_PRIVATE));
     }
 
     private boolean isNightTheme() {
         String mode = themeMode();
-        return THEME_AUTO.equals(mode) ? autoIsNight() : THEME_NIGHT.equals(mode);
+        if (THEME_DAY.equals(mode)) return false;
+        if (THEME_NIGHT.equals(mode)) return true;
+        return autoIsNight();
     }
 
     /** Night between sunset and sunrise at the car's last known position. */
@@ -2728,12 +2669,9 @@ public class MainActivity extends AppCompatActivity {
         applyWallpaper();
         applyStatusBar();
         int labels = prefHelper.isRailLabels() ? View.VISIBLE : View.GONE;
-        // Rail labels keep the caption size at every text size: the 80 dp rail has no room for more.
-        float caption = getResources().getDimension(R.dimen.ad_text_caption);
+        // Rail labels use autoSizeTextType="uniform" (12dp..20dp) so "Settings" never wraps in the 80dp rail.
         for (TextView t : new TextView[]{tvDashLabel, tvCarPlayLabel, tvMapsLabel, tvAudioLabel, tvAppsLabel, tvSetupLabel}) {
             t.setVisibility(labels);
-            t.setTag(R.id.skin_text_px, caption / look.textScale());
-            t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, caption);
         }
         applyHomeTiles();
         if (viewSetup != null) refreshLookPage();
@@ -3181,7 +3119,7 @@ public class MainActivity extends AppCompatActivity {
         switch (which) {
             case SCREEN_CARPLAY:
                 if (viewCarPlay == null) {
-                    viewCarPlay = inflater.inflate(R.layout.view_carplay, viewContainer, false);
+                    viewCarPlay = LauncherPage.inflatePage(inflater, R.layout.view_carplay, viewContainer);
                     setupCarPlayWidgets();
                     if (lastPhoneName != null) {
                         showPhoneState(lastPhoneName, lastPhoneDetail, lastPhoneStatus, lastPhoneStatusColor, lastPhoneConnected);
@@ -3190,34 +3128,35 @@ public class MainActivity extends AppCompatActivity {
                 return viewCarPlay;
             case SCREEN_MAPS:
                 if (viewMaps == null) {
-                    viewMaps = inflater.inflate(R.layout.view_maps, viewContainer, false);
+                    viewMaps = LauncherPage.inflatePage(inflater, R.layout.view_maps, viewContainer);
                     setupMapsWidgets();
                 }
                 return viewMaps;
             case SCREEN_AUDIO:
                 if (viewAudio == null) {
-                    viewAudio = inflater.inflate(R.layout.view_audio, viewContainer, false);
+                    viewAudio = LauncherPage.inflatePage(inflater, R.layout.view_audio, viewContainer);
                     setupAudioWidgets();
-                    applyMediaSnapshot(MediaStateHolder.getInstance().getSnapshot());
+                    if (lastMediaWasRadio) renderRadio();
+                    else applyMediaSnapshot(MediaStateHolder.getInstance().getSnapshot());
                     setRadioButtonIcon(isRadioPlaying);
                 }
                 return viewAudio;
             case SCREEN_APPS:
                 if (viewApps == null) {
-                    viewApps = inflater.inflate(R.layout.view_apps, viewContainer, false);
+                    viewApps = LauncherPage.inflatePage(inflater, R.layout.view_apps, viewContainer);
                     setupAppsWidgets();
                 }
                 return viewApps;
             case SCREEN_SETUP:
                 if (viewSetup == null) {
                     settingsViewCache.clear();
-                    viewSetup = inflater.inflate(R.layout.view_setup, viewContainer, false);
+                    viewSetup = LauncherPage.inflatePage(inflater, R.layout.view_setup, viewContainer);
                     setupSetupWidgets();
                 }
                 return viewSetup;
             default:
                 if (viewDash == null) {
-                    viewDash = inflater.inflate(R.layout.view_dashboard, viewContainer, false);
+                    viewDash = LauncherPage.inflatePage(inflater, R.layout.view_dashboard, viewContainer);
                     setupDashWidgets();
                 }
                 return viewDash;
@@ -3293,6 +3232,10 @@ public class MainActivity extends AppCompatActivity {
                 viewContainer.removeViewAt(i);
                 viewSetup = null;
                 settingsViewCache.clear();
+                btnSelectDriverPhone = null;
+                btnSelectCarPlayApp = null;
+                btnSelectRadioApp = null;
+                btnSelectMapApp = null;
             } else {
                 if (child == viewApps && appsAdapter != null) {
                     appsAdapter.clearIconCache();
@@ -3470,7 +3413,8 @@ public class MainActivity extends AppCompatActivity {
             }
 
             @Override
-            public void onTripUpdated(double distanceKm, long elapsedMinutes) {
+            public void onTripUpdated(double distanceKm, long movingMillis) {
+                long elapsedMinutes = movingMillis / 60000L;
                 runOnUiThread(() -> {
                     boolean isMph = isMph();
                     String distText;
@@ -3486,7 +3430,7 @@ public class MainActivity extends AppCompatActivity {
                     tvTripTime.setText(durText);
                     TextView avg = viewDash != null ? viewDash.findViewById(R.id.tvAvgSpeed) : null;
                     if (avg != null) {
-                        double hours = elapsedMinutes / 60.0;
+                        double hours = movingMillis / 3600000.0;
                         double km = isMph ? distanceKm * 0.621371 : distanceKm;
                         avg.setText(hours > 0.05 ? String.format(Locale.US, "Avg %.0f", km / hours) : "Avg –");
                     }
@@ -3502,8 +3446,16 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onGpsStatusChanged(boolean hasFix, int satelliteCount) {
                 runOnUiThread(() -> {
+                    findViewById(R.id.tvGps).setContentDescription(getString(hasFix ? R.string.ad_gps_fix : R.string.ad_gps_none));
                     setDot(findViewById(R.id.ivGpsDot), hasFix ? R.color.ad_ok : R.color.ad_label_3);
                     if (!hasFix) {
+                        tvSpeed.setText("–");
+                        lastHeadingText = "–";
+                        lastLocationText = "";
+                        tvHeading.setText(lastHeadingText);
+                        if (tvNavHeadingBig != null) tvNavHeadingBig.setText(lastHeadingText);
+                        TextView location = viewSetup == null ? null : viewSetup.findViewById(R.id.tvSetLocation);
+                        if (location != null) location.setText("–");
                         lastGpsAccuracyText = "GPS none";
                         lastGpsDotColor = R.color.ad_label_3;
                         if (tvNavAccuracy != null) {
@@ -3645,7 +3597,7 @@ public class MainActivity extends AppCompatActivity {
         if (btWatcher != null) {
             String cached = btWatcher.getCachedBondedName(address);
             if (cached != null && !cached.isEmpty()) {
-                if (address.equalsIgnoreCase(prefHelper.getSelectedDriverDevice())
+                if (TopwayBtManager.sameMac(address, prefHelper.getSelectedDriverDevice())
                         && !cached.equals(prefHelper.getSelectedDriverName())) {
                     prefHelper.setSelectedDriverDevice(address, cached);
                 }
@@ -3653,7 +3605,7 @@ public class MainActivity extends AppCompatActivity {
             }
         }
         // Fall back to the name saved when the driver phone was chosen.
-        if (address.equalsIgnoreCase(prefHelper.getSelectedDriverDevice())) {
+        if (TopwayBtManager.sameMac(address, prefHelper.getSelectedDriverDevice())) {
             String saved = prefHelper.getSelectedDriverName();
             if (!saved.isEmpty()) return saved;
         }
@@ -3663,7 +3615,9 @@ public class MainActivity extends AppCompatActivity {
     private void initCarThermometer() {
         thermometerWatcher = new CarThermometerWatcher(this, (tempFormatted, tempCelsius, condition) -> runOnUiThread(() -> {
             if (tvWeatherText != null) {
-                tvWeatherText.setText(tempFormatted != null ? tempFormatted : "–");
+                String reading = tempFormatted != null ? tempFormatted : "–";
+                tvWeatherText.setText(getResources().getConfiguration().screenWidthDp < 770
+                        ? reading.split(" · ", 2)[0] : reading);
             }
             if (tvWeatherIcon != null) {
                 tvWeatherIcon.setText(condition != null ? condition : "");
@@ -3686,12 +3640,31 @@ public class MainActivity extends AppCompatActivity {
         layout.setPadding(dp(24), dp(24), dp(24), dp(24));
         layout.setBackground(skinBackground(R.drawable.ad_bg_glass_sheet));
 
+        LinearLayout headerRow = new LinearLayout(this);
+        headerRow.setOrientation(LinearLayout.HORIZONTAL);
+        headerRow.setGravity(Gravity.CENTER_VERTICAL);
+
         TextView title = new TextView(this);
         title.setText("Calibrate temperature");
         title.setTextColor(color(R.color.ad_label_1));
         title.setTextSize(22);
         title.setTypeface(fontSemibold());
-        layout.addView(title);
+        title.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        headerRow.addView(title);
+
+        android.widget.ImageButton btnCloseTemp = new android.widget.ImageButton(this);
+        int closeSize = dp(52);
+        LinearLayout.LayoutParams closeLp = new LinearLayout.LayoutParams(closeSize, closeSize);
+        closeLp.setMarginStart(dp(12));
+        btnCloseTemp.setLayoutParams(closeLp);
+        btnCloseTemp.setPadding(dp(12), dp(12), dp(12), dp(12));
+        btnCloseTemp.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        btnCloseTemp.setBackground(skinBackground(R.drawable.ad_bg_btn_close));
+        btnCloseTemp.setImageResource(R.drawable.ic_sym_close);
+        ImageViewCompat.setImageTintList(btnCloseTemp, ColorStateList.valueOf(color(R.color.ad_label_1)));
+        btnCloseTemp.setContentDescription("Close");
+        headerRow.addView(btnCloseTemp);
+        layout.addView(headerRow);
 
         // With no reading there is nothing to calibrate: the driver sets the temperature instead.
         final boolean hasReading = thermometerWatcher.hasReading();
@@ -3727,7 +3700,7 @@ public class MainActivity extends AppCompatActivity {
         btnMinus.setBackground(skinBackground(R.drawable.ad_bg_btn_secondary));
         btnMinus.setLayoutParams(new LinearLayout.LayoutParams(0, dp(64), 1f));
         btnMinus.setOnClickListener(v -> {
-            tempHolder[0] = Float.isNaN(tempHolder[0]) ? 20f : tempHolder[0] - 1.0f;
+            tempHolder[0] = UnitMath.stepOutsideCelsius(tempHolder[0], -1, isFahr);
             updateTempDisplay(tvCurrentVal, tempHolder[0], isFahr);
         });
 
@@ -3741,7 +3714,7 @@ public class MainActivity extends AppCompatActivity {
         btnPlus.setBackground(skinBackground(R.drawable.ad_bg_btn_secondary));
         btnPlus.setLayoutParams(new LinearLayout.LayoutParams(0, dp(64), 1f));
         btnPlus.setOnClickListener(v -> {
-            tempHolder[0] = Float.isNaN(tempHolder[0]) ? 20f : tempHolder[0] + 1.0f;
+            tempHolder[0] = UnitMath.stepOutsideCelsius(tempHolder[0], 1, isFahr);
             updateTempDisplay(tvCurrentVal, tempHolder[0], isFahr);
         });
 
@@ -3782,6 +3755,7 @@ public class MainActivity extends AppCompatActivity {
             dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
             dialog.getWindow().setDimAmount(0.5f);
         }
+        btnCloseTemp.setOnClickListener(v -> dialog.dismiss());
 
         btnSyncGps.setOnClickListener(v -> {
             prefHelper.setOnlineWeatherAllowed(true);
@@ -3809,7 +3783,8 @@ public class MainActivity extends AppCompatActivity {
             }
             if (thermometerWatcher.calibrateDisplayedTo(target)) {
                 float offset = target - thermometerWatcher.getRawTempCelsius();
-                notifier.show(Notifier.Kind.OK, "Temperature calibrated", String.format(Locale.US, "Offset %+.1f°C", offset));
+                notifier.show(Notifier.Kind.OK, "Temperature calibrated",
+                        "Offset " + UnitMath.formatTempOffset(offset, isFahr));
             } else {
                 // No reading to offset: keep the driver's value as a manual temperature.
                 thermometerWatcher.setManualTemp(target, "Manual");
@@ -3872,7 +3847,7 @@ public class MainActivity extends AppCompatActivity {
         View btnSkip = dialogView.findViewById(R.id.btnSkipSelector);
 
         int accentColor = accent();
-        if (pbDeviceLoading != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+        if (pbDeviceLoading != null) {
             pbDeviceLoading.setIndeterminateTintList(ColorStateList.valueOf(accentColor));
         }
 
@@ -3917,6 +3892,11 @@ public class MainActivity extends AppCompatActivity {
         });
 
         deviceSelectorDialog.show();
+        if (deviceSelectorDialog.getWindow() != null) {
+            android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+            int sheetW = Math.min(dp(580), Math.max(dp(320), dm.widthPixels - dp(48)));
+            deviceSelectorDialog.getWindow().setLayout(sheetW, android.view.WindowManager.LayoutParams.WRAP_CONTENT);
+        }
     }
 
     private void populateDeviceListWithLoader(View dialogView, LinearLayout deviceContainer, View layoutDeviceLoading, BluetoothAdapter adapter, int accentColor, int attempt) {
@@ -4023,7 +4003,7 @@ public class MainActivity extends AppCompatActivity {
             }
 
             boolean isActuallyConnected = (btWatcher != null && btWatcher.isDeviceCurrentlyConnected(device));
-            boolean isSavedDriver = (savedAddr != null && savedAddr.equalsIgnoreCase(device.getAddress()));
+            boolean isSavedDriver = TopwayBtManager.sameMac(savedAddr, device.getAddress());
             String lower = name.toLowerCase(Locale.US);
             if (ivIcon != null && (lower.contains("iphone") || lower.contains("ipad"))) {
                 ivIcon.setImageResource(R.drawable.ic_sym_phone_iphone);
@@ -4101,7 +4081,8 @@ public class MainActivity extends AppCompatActivity {
                                 updateConnectedPhoneUi(name, "Connected");
                                 notifier.show(Notifier.Kind.OK, "Connected to " + name, "Starting CarPlay");
 
-                                new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                                clockHandler.postDelayed(() -> {
+                                    if (isFinishing()) return;
                                     if (deviceSelectorDialog != null && deviceSelectorDialog.isShowing()) {
                                         deviceSelectorDialog.dismiss();
                                     }
@@ -4175,12 +4156,23 @@ public class MainActivity extends AppCompatActivity {
 
     private void applyMediaSnapshot(MediaStateHolder.Snapshot s) {
         if (s == null) return;
-        if (s.hasTrack()) {
-            setTrackText(s.title, s.artist != null ? s.artist : "");
+        if (PlaybackPolicy.keepRadio(lastMediaWasRadio, s.playing)) return;
+        if (s.hasTrack() || s.playing) {
+            lastMediaWasRadio = false;
+            if (s.playing && isRadioPlaying) {
+                if (topwayRadio != null) topwayRadio.pause(this);
+                isRadioPlaying = false;
+                Button btnRadio = viewAudio != null ? viewAudio.findViewById(R.id.btnRadioPlay) : null;
+                if (btnRadio != null) btnRadio.setText("Play radio");
+                setRadioButtonIcon(false);
+                TextView tvPreset = viewAudio != null ? viewAudio.findViewById(R.id.tvAudioPresetBadge) : null;
+                if (tvPreset != null) tvPreset.setText("Standby");
+            }
+            setTrackText(s.hasTrack() ? s.title : "Playing", s.artist != null ? s.artist : "");
             setPlayState(s.playing);
         } else if (!isRadioPlaying) {
             if (tvTrackTitle != null) tvTrackTitle.setText("Nothing playing");
-            if (tvTrackArtist != null) tvTrackArtist.setText("Play from phone or radio");
+            if (tvTrackArtist != null) tvTrackArtist.setText("Phone or radio");
             TextView audioTitle = viewAudio != null ? viewAudio.findViewById(R.id.tvAudioTrackTitle) : null;
             TextView audioArtist = viewAudio != null ? viewAudio.findViewById(R.id.tvAudioTrackArtist) : null;
             if (audioTitle != null) audioTitle.setText("Nothing playing");
@@ -4281,7 +4273,7 @@ public class MainActivity extends AppCompatActivity {
                 .show();
     }
 
-    private boolean activityResumed;
+    private volatile boolean activityResumed;
     private String pendingCarPlayApp = "";
     private final Runnable carPlayOpenCheck = () -> {
         if (!activityResumed || isFinishing()) return;
@@ -4429,6 +4421,12 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onSaveInstanceState(Bundle out) {
+        if (!inSafeMode && currentActiveRailBtn != null) out.putInt("active_tab", tabIndexFor(currentActiveRailBtn));
+        super.onSaveInstanceState(out);
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         activityResumed = true;
@@ -4486,6 +4484,16 @@ public class MainActivity extends AppCompatActivity {
         super.onDestroy();
         clockHandler.removeCallbacksAndMessages(null);
         bgExecutor.shutdownNow();
+        if (reportController != null) reportController.close();
+        if (notifier != null) notifier.dismiss();
+        if (acHudOverlay != null) acHudOverlay.animate().cancel();
+        lastDashArtBmp = null;
+        lastAudioArtBmp = null;
+        wallpaperImage = null;
+        btnSelectDriverPhone = null;
+        btnSelectCarPlayApp = null;
+        btnSelectRadioApp = null;
+        btnSelectMapApp = null;
         if (activeButtonMonitor != null) {
             activeButtonMonitor.stop();
             activeButtonMonitor = null;
@@ -4494,7 +4502,10 @@ public class MainActivity extends AppCompatActivity {
         if (gpsManager != null) gpsManager.stop();
         if (btWatcher != null) btWatcher.stop();
         if (thermometerWatcher != null) thermometerWatcher.stop();
-        if (topwayRadio != null) topwayRadio.stop();
+        if (topwayRadio != null) {
+            if (isRadioPlaying) topwayRadio.pause(this);
+            topwayRadio.stop();
+        }
         if (acBusListener != null) {
             TwBus.getInstance().removeListener(acBusListener);
             acBusListener = null;

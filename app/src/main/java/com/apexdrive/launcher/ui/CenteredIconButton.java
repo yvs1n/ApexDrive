@@ -12,7 +12,7 @@ import androidx.appcompat.widget.AppCompatButton;
  */
 public class CenteredIconButton extends AppCompatButton {
 
-    private final int minSidePadding;
+    private final float normalSize;
 
     public CenteredIconButton(Context context) {
         this(context, null);
@@ -24,7 +24,7 @@ public class CenteredIconButton extends AppCompatButton {
 
     public CenteredIconButton(Context context, AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
-        minSidePadding = getPaddingLeft();
+        normalSize = getTextSize();
     }
 
     @Override
@@ -34,9 +34,14 @@ public class CenteredIconButton extends AppCompatButton {
         if (start == null) return;
         CharSequence text = getText();
         float textWidth = text == null ? 0 : getPaint().measureText(text.toString());
-        int content = Math.round(start.getIntrinsicWidth() + getCompoundDrawablePadding() + textWidth);
-        int side = Math.max(minSidePadding, (getMeasuredWidth() - content) / 2);
-        if (side != getPaddingLeft() || side != getPaddingRight()) {
+        int space = getMeasuredWidth() - start.getIntrinsicWidth() - getCompoundDrawablePadding();
+        float normalWidth = textWidth * normalSize / getTextSize();
+        float size = Math.max(Math.min(normalSize, 13 * getResources().getDisplayMetrics().density),
+                normalSize * Math.min(1, (space - 4) / Math.max(1f, normalWidth)));
+        boolean changed = Math.abs(getTextSize() - size) > .5f;
+        if (changed) setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size);
+        int side = Math.max(0, (space - (int) Math.ceil(normalWidth * size / normalSize)) / 2);
+        if (changed || side != getPaddingLeft() || side != getPaddingRight()) {
             setPadding(side, getPaddingTop(), side, getPaddingBottom());
             super.onMeasure(widthMeasureSpec, heightMeasureSpec);
         }

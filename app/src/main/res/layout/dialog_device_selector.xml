@@ -22,14 +22,14 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Choose a phone" />
+            android:text="@string/ad_choose_a_phone" />
 
         <ImageButton
             android:id="@+id/btnSkipSelector"
             style="@style/Widget.ApexDrive.IconButton"
             android:background="@drawable/ad_bg_btn_close"
             android:src="@drawable/ic_sym_close"
-            android:contentDescription="Close" />
+            android:contentDescription="@string/ad_close" />
     </LinearLayout>
 
     <TextView
@@ -51,6 +51,7 @@
         android:gravity="center_vertical"
         android:minHeight="@dimen/ad_row_height"
         android:paddingStart="16dp"
+        android:paddingEnd="16dp"
         android:visibility="gone">
 
         <ProgressBar
@@ -66,7 +67,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="16dp"
             android:textColor="@color/ad_label_2"
-            android:text="Looking for paired phones" />
+            android:text="@string/ad_looking_for_paired_phones" />
     </LinearLayout>
 
     <ScrollView
@@ -96,7 +97,7 @@
             style="@style/Widget.ApexDrive.Button"
             android:layout_width="wrap_content"
             app:drawableStartCompat="@drawable/ic_btn_add"
-            android:text="Pair a phone" />
+            android:text="@string/ad_pair_a_phone" />
 
         <View
             android:layout_width="0dp"
@@ -107,7 +108,7 @@
             android:id="@+id/btnCarBtApp"
             style="@style/Widget.ApexDrive.Button.Quiet"
             android:layout_width="wrap_content"
-            android:text="Car BT app" />
+            android:text="@string/ad_car_bt_app" />
     </LinearLayout>
 
 </LinearLayout>

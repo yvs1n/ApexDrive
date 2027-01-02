@@ -9,6 +9,7 @@
     android:focusable="false">
 
     <ImageView
+            android:importantForAccessibility="no"
         android:id="@+id/aboutIcon"
         style="@style/Widget.ApexDrive.RowIcon" />
 

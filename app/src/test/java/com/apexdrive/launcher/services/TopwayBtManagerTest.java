@@ -81,4 +81,15 @@ public class TopwayBtManagerTest {
         assertEquals("Yassin's iPhone",
                 TopwayBtManager.sanitizeConnectedName("Yassin's iPhone", "SantafemR", "Fallback"));
     }
+
+    @Test
+    public void sameMacAndMaskMacHandleBothFormatsAndProtectPrivacy() {
+        org.junit.Assert.assertTrue(TopwayBtManager.sameMac("DC:9E:8F:65:D6:C8", "dc9e8f65d6c8"));
+        org.junit.Assert.assertFalse(TopwayBtManager.sameMac("", ""));
+        org.junit.Assert.assertFalse(TopwayBtManager.sameMac("DC9E8F65D6C8", null));
+        assertEquals("xx:xx:xx:xx:D6:C8", TopwayBtManager.maskMac("DC:9E:8F:65:D6:C8"));
+        assertEquals("xx:xx:xx:xx:D6:C8", TopwayBtManager.maskMac("dc9e8f65d6c8"));
+        assertEquals("??", TopwayBtManager.maskMac(""));
+        assertEquals("??", TopwayBtManager.maskMac(null));
+    }
 }

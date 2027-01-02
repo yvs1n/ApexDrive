@@ -70,15 +70,22 @@ public final class TwCarData {
         final Set<String> values = new LinkedHashSet<>();
     }
 
+    private static volatile Boolean cachedAvailable;
+
     private TwCarData() {}
 
     public static boolean isAvailable() {
+        Boolean cached = cachedAvailable;
+        if (cached != null) return cached;
+        boolean ok;
         try {
             Class.forName(TW_CLASS);
-            return true;
+            ok = true;
         } catch (Throwable t) {
-            return false;
+            ok = false;
         }
+        cachedAvailable = ok;
+        return ok;
     }
 
     /** Human-readable tag for known Topway TWUtil message IDs (0..0xFFFF). */
@@ -161,7 +168,7 @@ public final class TwCarData {
         bus.addListener(listener);
         try {
             long end = SystemClock.elapsedRealtime() + millis;
-            while (SystemClock.elapsedRealtime() < end) {
+            while (!Thread.currentThread().isInterrupted() && SystemClock.elapsedRealtime() < end) {
                 SystemClock.sleep(200);
             }
         } finally {

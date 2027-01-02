@@ -373,9 +373,11 @@ public final class CarButtonMonitor {
     }
 
     private void appendEvent(String line) {
-        events.add(line);
-        if (events.size() > 400) {
-            events.remove(0);
+        synchronized (events) {
+            events.add(line);
+            if (events.size() > 400) {
+                events.remove(0);
+            }
         }
     }
 

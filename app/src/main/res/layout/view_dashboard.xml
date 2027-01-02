@@ -33,7 +33,7 @@
                 <TextView
                     style="@style/Widget.ApexDrive.TileHeader"
                     app:drawableStartCompat="@drawable/ic_hdr_navigation"
-                    android:text="Drive" />
+                    android:text="@string/ad_drive" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -49,7 +49,7 @@
                         android:paddingStart="12dp"
                         android:paddingEnd="12dp"
                         app:drawableStartCompat="@drawable/ic_btn_home"
-                        android:text="Home" />
+                        android:text="@string/ad_home" />
 
                     <com.apexdrive.launcher.ui.CenteredIconButton
                         android:id="@+id/btnPlaceWork"
@@ -60,7 +60,7 @@
                         android:paddingStart="12dp"
                         android:paddingEnd="12dp"
                         app:drawableStartCompat="@drawable/ic_btn_work"
-                        android:text="Work" />
+                        android:text="@string/ad_work" />
 
                     <com.apexdrive.launcher.ui.CenteredIconButton
                         android:id="@+id/btnPlaceFuel"
@@ -71,7 +71,7 @@
                         android:paddingStart="12dp"
                         android:paddingEnd="12dp"
                         app:drawableStartCompat="@drawable/ic_btn_local_gas_station"
-                        android:text="Fuel" />
+                        android:text="@string/ad_fuel" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -87,7 +87,7 @@
                     style="@style/Widget.ApexDrive.Button.Quiet"
                     android:layout_width="wrap_content"
                     app:drawableStartCompat="@drawable/ic_btn_map"
-                    android:text="Open Maps" />
+                    android:text="@string/ad_open_maps" />
 
                 <TextView
                     android:id="@+id/tvLastRoute"
@@ -123,7 +123,7 @@
                 <TextView
                     style="@style/Widget.ApexDrive.TileHeader"
                     app:drawableStartCompat="@drawable/ic_hdr_speed"
-                    android:text="Speed" />
+                    android:text="@string/ad_speed" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -138,7 +138,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="-24dp"
-                        android:text="–" />
+                        android:text="@string/no_reading" />
 
                     <TextView
                         android:id="@+id/tvSpeedUnit"
@@ -148,7 +148,7 @@
                         android:layout_marginStart="10dp"
                         android:fontFamily="@font/atkinson_next_medium"
                         android:textColor="@color/ad_label_2"
-                        android:text="km/h" />
+                        android:text="@string/ad_km_h" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -157,6 +157,9 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_gravity="bottom"
+                android:clickable="true"
+                android:focusable="true"
+                android:contentDescription="@string/ad_reset_trip"
                 android:orientation="horizontal">
 
                 <TextView
@@ -165,14 +168,14 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Trip 0.0 km" />
+                    android:text="@string/ad_trip_0_0_km" />
 
                 <TextView
                     android:id="@+id/tvAvgSpeed"
                     style="@style/Widget.ApexDrive.Chip"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Avg –" />
+                    android:text="@string/ad_avg" />
             </LinearLayout>
 
             <TextView
@@ -252,7 +255,7 @@
                         android:fontFamily="@font/atkinson_next_semibold"
                         android:singleLine="true"
                         android:ellipsize="end"
-                        android:text="Nothing playing" />
+                        android:text="@string/ad_nothing_playing" />
 
                     <TextView
                         android:id="@+id/tvTrackArtist"
@@ -264,7 +267,7 @@
                         android:textColor="@color/ad_label_2"
                         android:singleLine="true"
                         android:ellipsize="end"
-                        android:text="Play from phone or radio" />
+                        android:text="@string/ad_phone_or_radio" />
 
                     <TextView
                         android:id="@+id/tvTrackSource"
@@ -287,21 +290,21 @@
                         android:id="@+id/btnMediaPrev"
                         style="@style/Widget.ApexDrive.IconButton"
                         android:src="@drawable/ic_sym_skip_previous_fill"
-                        android:contentDescription="Previous" />
+                        android:contentDescription="@string/ad_previous" />
 
                     <ImageButton
                         android:id="@+id/btnMediaPlayPause"
                         style="@style/Widget.ApexDrive.IconButton"
                         android:layout_marginStart="12dp"
                         android:src="@drawable/ic_sym_play_arrow_fill"
-                        android:contentDescription="Play" />
+                        android:contentDescription="@string/ad_play" />
 
                     <ImageButton
                         android:id="@+id/btnMediaNext"
                         style="@style/Widget.ApexDrive.IconButton"
                         android:layout_marginStart="12dp"
                         android:src="@drawable/ic_sym_skip_next_fill"
-                        android:contentDescription="Next" />
+                        android:contentDescription="@string/ad_next" />
                 </LinearLayout>
             </FrameLayout>
         </LinearLayout>
@@ -328,7 +331,7 @@
                 <TextView
                     style="@style/Widget.ApexDrive.TileHeader"
                     app:drawableStartCompat="@drawable/ic_hdr_phone_iphone"
-                    android:text="Phone" />
+                    android:text="@string/ad_phone" />
 
                 <TextView
                     android:id="@+id/tvBtDeviceName"
@@ -339,7 +342,7 @@
                     android:fontFamily="@font/atkinson_next_semibold"
                     android:singleLine="true"
                     android:ellipsize="end"
-                    android:text="No phone" />
+                    android:text="@string/ad_no_phone" />
 
                 <LinearLayout
                     android:layout_width="wrap_content"
@@ -362,7 +365,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
                         android:textSize="@dimen/ad_text_label"
-                        android:text="Not connected" />
+                        android:text="@string/ad_not_connected" />
                 </LinearLayout>
 
                 <TextView
@@ -378,7 +381,7 @@
                 android:layout_width="match_parent"
                 android:layout_gravity="bottom"
                 app:drawableStartCompat="@drawable/ic_btn_cast"
-                android:text="Open CarPlay" />
+                android:text="@string/ad_open_carplay" />
 
             <TextView
                 android:id="@+id/tvCarPlayProtocol"

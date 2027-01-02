@@ -31,7 +31,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:textColor="@color/ad_label_3"
-            android:text="DRIVER" />
+            android:text="@string/ad_driver" />
 
         <TextView
             android:id="@+id/tvAcDriverTemp"
@@ -41,7 +41,7 @@
             android:layout_marginTop="2dp"
             android:fontFamily="@font/atkinson_next_semibold"
             android:textColor="@color/ad_label_1"
-            android:text="22.0°C" />
+            android:text="@string/ad_22_0_c" />
     </LinearLayout>
 
     <!-- Center status, airflow & 8-bar fan speed -->
@@ -63,7 +63,7 @@
             android:textColor="@color/ad_accent_text"
             android:singleLine="true"
             android:ellipsize="end"
-            android:text="A/C · DUAL" />
+            android:text="@string/ad_a_c_dual" />
 
         <TextView
             android:id="@+id/tvAcAirflow"
@@ -73,7 +73,7 @@
             android:layout_marginTop="2dp"
             android:textColor="@color/ad_label_2"
             android:singleLine="true"
-            android:text="Face · Fan 1" />
+            android:text="@string/ad_face_fan_1" />
 
         <LinearLayout
             android:id="@+id/llAcFanBars"
@@ -107,7 +107,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:textColor="@color/ad_label_3"
-            android:text="PASSENGER" />
+            android:text="@string/ad_passenger" />
 
         <TextView
             android:id="@+id/tvAcPassengerTemp"
@@ -117,6 +117,6 @@
             android:layout_marginTop="2dp"
             android:fontFamily="@font/atkinson_next_semibold"
             android:textColor="@color/ad_label_1"
-            android:text="22.0°C" />
+            android:text="@string/ad_22_0_c" />
     </LinearLayout>
 </LinearLayout>

@@ -55,7 +55,7 @@ public final class Notifier {
 
     public void show(Kind kind, String title, @Nullable String detail,
                      @Nullable String actionLabel, @Nullable Runnable action) {
-        if (activity.isFinishing()) return;
+        if (activity.isFinishing() || activity.isDestroyed()) return;
         ViewGroup host = activity.findViewById(android.R.id.content);
         if (host == null) return;
 

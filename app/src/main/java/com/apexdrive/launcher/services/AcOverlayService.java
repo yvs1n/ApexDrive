@@ -28,6 +28,9 @@ import androidx.annotation.Nullable;
 import com.apexdrive.launcher.R;
 import com.apexdrive.launcher.utils.Look;
 import com.apexdrive.launcher.utils.PreferenceHelper;
+import com.apexdrive.launcher.utils.ThemeMode;
+
+import java.util.Calendar;
 
 /**
  * Persistent foreground service that displays ApexDrive's sleek AC Climate HUD over ALL apps
@@ -66,6 +69,7 @@ public final class AcOverlayService extends Service {
     private GradientDrawable sheetDrawable;
     private Look lastStyledLook;
     private boolean attached = false;
+    private int hudGeneration = 0;
 
     private final Runnable hideRunnable = this::hideHud;
 
@@ -157,8 +161,11 @@ public final class AcOverlayService extends Service {
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
         sAttachFailed = false;
         sLastError = "";
-        startForegroundSilent();
-        sRunning = true;
+        sRunning = startForegroundSilent();
+        if (!sRunning) {
+            stopSelf();
+            return;
+        }
 
         busListener = (id, arg1, arg2, obj) -> {
             if (id != SantaFeAcDecoder.ID_CAN_AC) return;
@@ -172,7 +179,7 @@ public final class AcOverlayService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (!canDrawOverlays(this) || !prefHelper.isAcHudEnabled()) {
+        if (!sRunning || !canDrawOverlays(this) || !prefHelper.isAcHudEnabled()) {
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -198,7 +205,7 @@ public final class AcOverlayService extends Service {
     }
 
     @SuppressWarnings("deprecation")
-    private void startForegroundSilent() {
+    private boolean startForegroundSilent() {
         try {
             Notification.Builder nb;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -224,14 +231,19 @@ public final class AcOverlayService extends Service {
                     .setOngoing(true)
                     .build();
             startForeground(NOTIFICATION_ID, n);
+            return true;
         } catch (Throwable t) {
             sLastError = "startForeground: " + t.getClass().getSimpleName() + ": " + t.getMessage();
             Log.w(TAG, "startForeground failed", t);
+            return false;
         }
     }
 
     private void onAcState(SantaFeAcDecoder.AcState state) {
-        if (!prefHelper.isAcHudEnabled() || !canDrawOverlays(this)) return;
+        if (!prefHelper.isAcHudEnabled() || !canDrawOverlays(this)) {
+            stopSelf();
+            return;
+        }
         if (lastState != null && state.sameRaw(lastState)) return;
         lastState = state;
         showHud(state);
@@ -306,6 +318,7 @@ public final class AcOverlayService extends Service {
         }
 
         mainHandler.removeCallbacks(hideRunnable);
+        hudGeneration++;
         hudView.animate().cancel();
 
         if (!attached) {
@@ -354,8 +367,11 @@ public final class AcOverlayService extends Service {
     private void hideHud() {
         mainHandler.removeCallbacks(hideRunnable);
         if (!attached || hudView == null) return;
+        final int gen = hudGeneration;
         hudView.animate().alpha(0f).translationY(dp(12)).setDuration(180L)
-                .withEndAction(this::detachHudImmediate)
+                .withEndAction(() -> {
+                    if (hudGeneration == gen) detachHudImmediate();
+                })
                 .start();
     }
 
@@ -369,10 +385,7 @@ public final class AcOverlayService extends Service {
     }
 
     private boolean isNightSaved() {
-        android.content.SharedPreferences d = getSharedPreferences("ad_display", MODE_PRIVATE);
-        String mode = d.getString("theme_mode", "night");
-        if ("day".equals(mode)) return false;
-        return true;
+        return ThemeMode.isNightFromPrefs(getSharedPreferences(ThemeMode.PREF_NAME, MODE_PRIVATE), Calendar.getInstance());
     }
 
     private int dp(float v) {

@@ -2,5 +2,6 @@
 <!-- Close button on a sheet: surface-3 capsule. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_pressed="true"><shape android:shape="oval"><solid android:color="@color/ad_fill_pressed" /></shape></item>
+    <item android:state_focused="true"><shape android:shape="oval"><solid android:color="@color/ad_surface_3" /><stroke android:width="3dp" android:color="@color/ad_accent" /></shape></item>
     <item><shape android:shape="oval"><solid android:color="@color/ad_surface_3" /></shape></item>
 </selector>

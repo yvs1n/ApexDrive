@@ -37,6 +37,7 @@ public final class TopwayRadio {
     public interface Listener {
         void onFrequencyChanged(int freq10kHz, String formattedMhz);
         void onRdsStationChanged(String stationName);
+        void onFocusLost();
     }
 
     public static final class StatePacket {
@@ -178,16 +179,24 @@ public final class TopwayRadio {
                 AudioManager am = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
                 if (am != null) {
                     if (focusListener == null) {
-                        focusListener = focusChange -> {};
+                        focusListener = change -> {
+                            if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+                                if (listener != null) listener.onFocusLost();
+                            }
+                        };
                     }
-                    am.requestAudioFocus(focusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
+                    if (am.requestAudioFocus(focusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
+                            != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return false;
                 }
-            } catch (Exception ignored) {}
+            } catch (RuntimeException failure) { return false; }
         }
         TwBus bus = TwBus.getInstance();
         bus.ensureStarted();
         int muxRc = bus.write(ID_AUDIO_MUX, 1);
-        bus.write(ID_AUDIO_GATE, AUDIO_GATE_CMD, 1);
+        if (muxRc < 0 || bus.write(ID_AUDIO_GATE, AUDIO_GATE_CMD, 1) < 0) {
+            pause(context);
+            return false;
+        }
         bus.write(ID_RADIO_BAND, 0);
         bus.write(ID_RADIO_STATE, 0xff);
         bus.write(ID_RADIO_RDS, 0xff);
@@ -204,7 +213,7 @@ public final class TopwayRadio {
     public boolean pause(Context context) {
         if (!isAvailable()) return false;
         TwBus bus = TwBus.getInstance();
-        bus.write(ID_AUDIO_GATE, AUDIO_GATE_CMD, 0x81);
+        int gate = bus.write(ID_AUDIO_GATE, AUDIO_GATE_CMD, 0x81);
         int rc = bus.write(ID_AUDIO_MUX, 0x81);
         if (context != null && focusListener != null) {
             try {
@@ -212,7 +221,7 @@ public final class TopwayRadio {
                 if (am != null) am.abandonAudioFocus(focusListener);
             } catch (Exception ignored) {}
         }
-        return rc >= 0;
+        return gate >= 0 && rc >= 0;
     }
 
     /** Tunes directly to a frequency in 10 kHz units (e.g. 10440 for 104.4 MHz). */

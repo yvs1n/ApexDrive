@@ -150,8 +150,13 @@ public final class AboutInfo {
         Section s = new Section("Car");
         String btName = "";
         try {
-            BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
-            if (adapter != null) btName = adapter.getName();
+            if (com.apexdrive.launcher.services.TopwayBtManager.isAvailable()) {
+                btName = com.apexdrive.launcher.services.TopwayBtManager.getInstance().getLocalName();
+            }
+            if (btName == null || btName.trim().isEmpty()) {
+                BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
+                if (adapter != null) btName = adapter.getName();
+            }
         } catch (Exception ignored) {}
         s.add(R.drawable.ic_sym_directions_car, "Car name", btName == null || btName.trim().isEmpty()
                 ? "Not reported" : btName.trim() + " (the head unit's Bluetooth name)");
@@ -177,10 +182,15 @@ public final class AboutInfo {
         s.add(R.drawable.ic_sym_memory, "Processor", cpu());
         s.add(R.drawable.ic_sym_memory, "Memory", memory(context));
         s.add(R.drawable.ic_sym_hard_drive, "Storage", storage());
-        DisplayMetrics dm = new DisplayMetrics();
-        ((android.view.WindowManager) context.getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay().getRealMetrics(dm);
-        s.add(R.drawable.ic_sym_aspect_ratio, "Screen", Math.max(dm.widthPixels, dm.heightPixels) + " × "
-                + Math.min(dm.widthPixels, dm.heightPixels) + " px · " + dm.densityDpi + " dpi");
+        try {
+            android.view.WindowManager wm = (android.view.WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
+            if (wm != null && wm.getDefaultDisplay() != null) {
+                DisplayMetrics dm = new DisplayMetrics();
+                wm.getDefaultDisplay().getRealMetrics(dm);
+                s.add(R.drawable.ic_sym_aspect_ratio, "Screen", Math.max(dm.widthPixels, dm.heightPixels) + " × "
+                        + Math.min(dm.widthPixels, dm.heightPixels) + " px · " + dm.densityDpi + " dpi");
+            }
+        } catch (Exception ignored) {}
         s.add(R.drawable.ic_sym_schedule, "Running for", duration(SystemClock.elapsedRealtime()));
         return s;
     }

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Rail items: five places plus Settings. Selected state is set from MainActivity.updateRailAppearance. -->
-<merge xmlns:android="http://schemas.android.com/apk/res/android">
+<merge xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <LinearLayout
         android:id="@+id/railBtnDash"
@@ -11,7 +12,7 @@
         android:background="@drawable/ad_bg_rail_item"
         android:clickable="true"
         android:focusable="true"
-        android:contentDescription="Home">
+        android:contentDescription="@string/ad_home">
 
         <ImageView
             android:id="@+id/ivDashIcon"
@@ -23,12 +24,20 @@
         <TextView
             android:id="@+id/tvDashLabel"
             style="@style/TextAppearance.ApexDrive.Caption"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_width="match_parent"
+            android:layout_height="24dp"
             android:layout_marginTop="2dp"
+            android:paddingStart="2dp"
+            android:paddingEnd="2dp"
+            android:gravity="center"
+            android:maxLines="1"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="12dp"
+            app:autoSizeMaxTextSize="20dp"
+            app:autoSizeStepGranularity="1dp"
             android:textColor="@color/ad_label_1"
             android:importantForAccessibility="no"
-            android:text="Home" />
+            android:text="@string/ad_home" />
     </LinearLayout>
 
     <LinearLayout
@@ -41,7 +50,7 @@
         android:background="@drawable/ad_bg_rail_item"
         android:clickable="true"
         android:focusable="true"
-        android:contentDescription="Phone">
+        android:contentDescription="@string/ad_phone">
 
         <ImageView
             android:id="@+id/ivCarPlayIcon"
@@ -53,12 +62,20 @@
         <TextView
             android:id="@+id/tvCarPlayLabel"
             style="@style/TextAppearance.ApexDrive.Caption"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_width="match_parent"
+            android:layout_height="24dp"
             android:layout_marginTop="2dp"
+            android:paddingStart="2dp"
+            android:paddingEnd="2dp"
+            android:gravity="center"
+            android:maxLines="1"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="12dp"
+            app:autoSizeMaxTextSize="20dp"
+            app:autoSizeStepGranularity="1dp"
             android:textColor="@color/ad_label_1"
             android:importantForAccessibility="no"
-            android:text="Phone" />
+            android:text="@string/ad_phone" />
     </LinearLayout>
 
     <LinearLayout
@@ -71,7 +88,7 @@
         android:background="@drawable/ad_bg_rail_item"
         android:clickable="true"
         android:focusable="true"
-        android:contentDescription="Maps">
+        android:contentDescription="@string/ad_maps">
 
         <ImageView
             android:id="@+id/ivMapsIcon"
@@ -83,12 +100,20 @@
         <TextView
             android:id="@+id/tvMapsLabel"
             style="@style/TextAppearance.ApexDrive.Caption"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_width="match_parent"
+            android:layout_height="24dp"
             android:layout_marginTop="2dp"
+            android:paddingStart="2dp"
+            android:paddingEnd="2dp"
+            android:gravity="center"
+            android:maxLines="1"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="12dp"
+            app:autoSizeMaxTextSize="20dp"
+            app:autoSizeStepGranularity="1dp"
             android:textColor="@color/ad_label_1"
             android:importantForAccessibility="no"
-            android:text="Maps" />
+            android:text="@string/ad_maps" />
     </LinearLayout>
 
     <LinearLayout
@@ -101,7 +126,7 @@
         android:background="@drawable/ad_bg_rail_item"
         android:clickable="true"
         android:focusable="true"
-        android:contentDescription="Audio">
+        android:contentDescription="@string/ad_audio">
 
         <ImageView
             android:id="@+id/ivAudioIcon"
@@ -113,12 +138,20 @@
         <TextView
             android:id="@+id/tvAudioLabel"
             style="@style/TextAppearance.ApexDrive.Caption"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_width="match_parent"
+            android:layout_height="24dp"
             android:layout_marginTop="2dp"
+            android:paddingStart="2dp"
+            android:paddingEnd="2dp"
+            android:gravity="center"
+            android:maxLines="1"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="12dp"
+            app:autoSizeMaxTextSize="20dp"
+            app:autoSizeStepGranularity="1dp"
             android:textColor="@color/ad_label_1"
             android:importantForAccessibility="no"
-            android:text="Audio" />
+            android:text="@string/ad_audio" />
     </LinearLayout>
 
     <LinearLayout
@@ -131,7 +164,7 @@
         android:background="@drawable/ad_bg_rail_item"
         android:clickable="true"
         android:focusable="true"
-        android:contentDescription="Apps">
+        android:contentDescription="@string/ad_apps">
 
         <ImageView
             android:id="@+id/ivAppsIcon"
@@ -143,12 +176,20 @@
         <TextView
             android:id="@+id/tvAppsLabel"
             style="@style/TextAppearance.ApexDrive.Caption"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_width="match_parent"
+            android:layout_height="24dp"
             android:layout_marginTop="2dp"
+            android:paddingStart="2dp"
+            android:paddingEnd="2dp"
+            android:gravity="center"
+            android:maxLines="1"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="12dp"
+            app:autoSizeMaxTextSize="20dp"
+            app:autoSizeStepGranularity="1dp"
             android:textColor="@color/ad_label_1"
             android:importantForAccessibility="no"
-            android:text="Apps" />
+            android:text="@string/ad_apps" />
     </LinearLayout>
 
     <View
@@ -165,7 +206,7 @@
         android:background="@drawable/ad_bg_rail_item"
         android:clickable="true"
         android:focusable="true"
-        android:contentDescription="Settings">
+        android:contentDescription="@string/ad_settings">
 
         <ImageView
             android:id="@+id/ivSetupIcon"
@@ -177,11 +218,19 @@
         <TextView
             android:id="@+id/tvSetupLabel"
             style="@style/TextAppearance.ApexDrive.Caption"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_width="match_parent"
+            android:layout_height="24dp"
             android:layout_marginTop="2dp"
+            android:paddingStart="2dp"
+            android:paddingEnd="2dp"
+            android:gravity="center"
+            android:maxLines="1"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="12dp"
+            app:autoSizeMaxTextSize="20dp"
+            app:autoSizeStepGranularity="1dp"
             android:textColor="@color/ad_label_1"
             android:importantForAccessibility="no"
-            android:text="Settings" />
+            android:text="@string/ad_settings" />
     </LinearLayout>
 </merge>

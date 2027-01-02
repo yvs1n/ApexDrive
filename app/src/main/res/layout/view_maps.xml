@@ -19,7 +19,7 @@
         <TextView
             style="@style/Widget.ApexDrive.TileHeader"
             app:drawableStartCompat="@drawable/ic_hdr_navigation"
-            android:text="Where to?" />
+            android:text="@string/ad_where_to" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -33,7 +33,7 @@
                 android:layout_width="0dp"
                 android:layout_weight="1"
                 app:drawableStartCompat="@drawable/ic_btn_home"
-                android:text="Home" />
+                android:text="@string/ad_home" />
 
             <com.apexdrive.launcher.ui.CenteredIconButton
                 android:id="@+id/btnNavWork"
@@ -42,7 +42,7 @@
                 android:layout_weight="1"
                 android:layout_marginStart="12dp"
                 app:drawableStartCompat="@drawable/ic_btn_work"
-                android:text="Work" />
+                android:text="@string/ad_work" />
         </LinearLayout>
 
         <LinearLayout
@@ -57,7 +57,7 @@
                 android:layout_width="0dp"
                 android:layout_weight="1"
                 app:drawableStartCompat="@drawable/ic_btn_local_gas_station"
-                android:text="Fuel" />
+                android:text="@string/ad_fuel" />
 
             <com.apexdrive.launcher.ui.CenteredIconButton
                 android:id="@+id/btnNavParking"
@@ -66,7 +66,7 @@
                 android:layout_weight="1"
                 android:layout_marginStart="12dp"
                 app:drawableStartCompat="@drawable/ic_btn_local_parking"
-                android:text="Parking" />
+                android:text="@string/ad_parking" />
         </LinearLayout>
 
         <LinearLayout
@@ -81,7 +81,7 @@
                 android:layout_width="0dp"
                 android:layout_weight="1"
                 app:drawableStartCompat="@drawable/ic_btn_local_cafe"
-                android:text="Coffee" />
+                android:text="@string/ad_coffee" />
 
             <com.apexdrive.launcher.ui.CenteredIconButton
                 android:id="@+id/btnNavHospital"
@@ -90,13 +90,13 @@
                 android:layout_weight="1"
                 android:layout_marginStart="12dp"
                 app:drawableStartCompat="@drawable/ic_btn_local_hospital"
-                android:text="Hospital" />
+                android:text="@string/ad_hospital" />
         </LinearLayout>
 
         <TextView
             style="@style/Widget.ApexDrive.TileHeader"
             android:layout_marginTop="24dp"
-            android:text="Recent" />
+            android:text="@string/ad_recent" />
 
         <LinearLayout
             android:id="@+id/llRecentPlaces"
@@ -112,7 +112,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:textColor="@color/ad_label_3"
-            android:text="Places you visit appear here." />
+            android:text="@string/ad_places_you_visit_appear_here" />
     </LinearLayout>
 
     <!-- Here -->
@@ -134,7 +134,7 @@
             <TextView
                 style="@style/Widget.ApexDrive.TileHeader"
                 app:drawableStartCompat="@drawable/ic_hdr_map"
-                android:text="Here" />
+                android:text="@string/ad_here" />
 
             <TextView
                 android:id="@+id/tvNavHeadingBig"
@@ -142,7 +142,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:text="–" />
+                android:text="@string/no_reading" />
 
             <LinearLayout
                 android:layout_width="wrap_content"
@@ -166,7 +166,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
                     android:textSize="@dimen/ad_text_label"
-                    android:text="GPS none" />
+                    android:text="@string/ad_gps_none" />
             </LinearLayout>
 
             <LinearLayout
@@ -180,7 +180,7 @@
                     style="@style/Widget.ApexDrive.Chip"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Trip 0.0 km" />
+                    android:text="@string/ad_trip_0_0_km" />
 
                 <TextView
                     android:id="@+id/tvNavTripDuration"
@@ -188,7 +188,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="16dp"
-                    android:text="0 min" />
+                    android:text="@string/ad_0_min" />
             </LinearLayout>
         </LinearLayout>
 
@@ -203,7 +203,7 @@
                 style="@style/Widget.ApexDrive.Button.Primary"
                 android:layout_width="match_parent"
                 app:drawableStartCompat="@drawable/ic_btn_map"
-                android:text="Open map" />
+                android:text="@string/ad_open_map" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -221,13 +221,13 @@
                     android:singleLine="true"
                     android:ellipsize="end"
                     android:textColor="@color/ad_label_2"
-                    android:text="OsmAnd" />
+                    android:text="@string/ad_osmand" />
 
                 <Button
                     android:id="@+id/btnChooseMapApp"
                     style="@style/Widget.ApexDrive.Button.Quiet"
                     android:layout_width="wrap_content"
-                    android:text="Change app" />
+                    android:text="@string/ad_change_app" />
             </LinearLayout>
         </LinearLayout>
     </FrameLayout>

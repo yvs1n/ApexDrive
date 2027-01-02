@@ -6,58 +6,71 @@
     android:layout_height="match_parent"
     android:orientation="horizontal">
 
-    <LinearLayout
+    <ScrollView
         android:layout_width="280dp"
         android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:padding="@dimen/ad_tile_padding"
         android:elevation="2dp"
-        android:background="@drawable/ad_bg_tile">
+        android:background="@drawable/ad_bg_tile"
+        android:scrollbars="none"
+        android:overScrollMode="ifContentScrolls">
 
-        <TextView
-            android:id="@+id/setGrpPhone"
-            style="@style/Widget.ApexDrive.ListItem"
-            app:drawableStartCompat="@drawable/ic_sym_phone_iphone"
-            android:text="Phone &amp; CarPlay" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="@dimen/ad_tile_padding">
 
-        <TextView
-            android:id="@+id/setGrpNavigation"
-            style="@style/Widget.ApexDrive.ListItem"
-            app:drawableStartCompat="@drawable/ic_sym_map"
-            android:text="Navigation" />
+            <TextView
+                android:id="@+id/setGrpPhone"
+                style="@style/Widget.ApexDrive.ListItem"
+                app:drawableStartCompat="@drawable/ic_sym_phone_iphone"
+                app:autoSizeTextType="uniform"
+                app:autoSizeMinTextSize="15dp"
+                app:autoSizeMaxTextSize="22dp"
+                app:autoSizeStepGranularity="1dp"
+                android:text="@string/ad_phone_and_carplay" />
 
-        <TextView
-            android:id="@+id/setGrpAudio"
-            style="@style/Widget.ApexDrive.ListItem"
-            app:drawableStartCompat="@drawable/ic_sym_music_note"
-            android:text="Audio" />
+            <TextView
+                android:id="@+id/setGrpNavigation"
+                style="@style/Widget.ApexDrive.ListItem"
+                app:drawableStartCompat="@drawable/ic_sym_map"
+                android:text="@string/ad_navigation" />
 
-        <TextView
-            android:id="@+id/setGrpDisplay"
-            style="@style/Widget.ApexDrive.ListItem"
-            app:drawableStartCompat="@drawable/ic_sym_dark_mode"
-            android:text="Display" />
+            <TextView
+                android:id="@+id/setGrpAudio"
+                style="@style/Widget.ApexDrive.ListItem"
+                app:drawableStartCompat="@drawable/ic_sym_music_note"
+                android:text="@string/ad_audio" />
 
-        <TextView
-            android:id="@+id/setGrpLook"
-            style="@style/Widget.ApexDrive.ListItem"
-            app:drawableStartCompat="@drawable/ic_sym_palette"
-            android:text="Look" />
+            <TextView
+                android:id="@+id/setGrpDisplay"
+                style="@style/Widget.ApexDrive.ListItem"
+                app:drawableStartCompat="@drawable/ic_sym_dark_mode"
+                android:text="@string/ad_display" />
 
-        <TextView
-            android:id="@+id/setGrpAdvanced"
-            style="@style/Widget.ApexDrive.ListItem"
-            app:drawableStartCompat="@drawable/ic_sym_tune"
-            android:text="Advanced" />
+            <TextView
+                android:id="@+id/setGrpLook"
+                style="@style/Widget.ApexDrive.ListItem"
+                app:drawableStartCompat="@drawable/ic_sym_palette"
+                android:text="@string/ad_look" />
 
-        <TextView
-            android:id="@+id/setGrpAbout"
-            style="@style/Widget.ApexDrive.ListItem"
-            app:drawableStartCompat="@drawable/ic_sym_info"
-            android:text="About" />
-    </LinearLayout>
+            <TextView
+                android:id="@+id/setGrpAdvanced"
+                style="@style/Widget.ApexDrive.ListItem"
+                app:drawableStartCompat="@drawable/ic_sym_tune"
+                android:text="@string/ad_advanced" />
+
+            <TextView
+                android:id="@+id/setGrpAbout"
+                style="@style/Widget.ApexDrive.ListItem"
+                android:layout_marginBottom="0dp"
+                app:drawableStartCompat="@drawable/ic_sym_info"
+                android:text="@string/ad_about" />
+        </LinearLayout>
+    </ScrollView>
 
     <ScrollView
+        android:id="@+id/settingsContentScroll"
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
@@ -84,7 +97,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:text="Phone and CarPlay" />
+                    android:text="@string/ad_phone_and_carplay_81" />
 
                 <LinearLayout
                     android:id="@+id/rowSetDriverPhone"
@@ -94,6 +107,7 @@
                     android:focusable="true">
 
                     <ImageView
+            android:importantForAccessibility="no"
                         style="@style/Widget.ApexDrive.RowIcon"
                         android:src="@drawable/ic_sym_phone_iphone" />
 
@@ -107,14 +121,14 @@
                             style="@style/Widget.ApexDrive.RowTitle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Driver phone" />
+                            android:text="@string/ad_driver_phone" />
 
                         <TextView
                             android:id="@+id/tvSetDriverPhone"
                             style="@style/Widget.ApexDrive.RowDetail"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="None chosen" />
+                            android:text="@string/ad_none_chosen" />
                     </LinearLayout>
                     <ImageView
                         android:layout_width="32dp"
@@ -133,6 +147,7 @@
                     android:focusable="true">
 
                     <ImageView
+            android:importantForAccessibility="no"
                         style="@style/Widget.ApexDrive.RowIcon"
                         android:src="@drawable/ic_sym_cast" />
 
@@ -146,7 +161,7 @@
                             style="@style/Widget.ApexDrive.RowTitle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="CarPlay app" />
+                            android:text="@string/ad_carplay_app" />
 
                         <TextView
                             android:id="@+id/tvSetCarPlayApp"
@@ -172,6 +187,7 @@
                     android:focusable="true">
 
                     <ImageView
+            android:importantForAccessibility="no"
                         style="@style/Widget.ApexDrive.RowIcon"
                         android:src="@drawable/ic_sym_bolt" />
 
@@ -185,14 +201,14 @@
                             style="@style/Widget.ApexDrive.RowTitle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Open CarPlay automatically" />
+                            android:text="@string/ad_open_carplay_automatically" />
 
                         <TextView
                             android:id="@+id/tvSetAutoOpen"
                             style="@style/Widget.ApexDrive.RowDetail"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="When your phone connects" />
+                            android:text="@string/ad_when_your_phone_connects" />
                     </LinearLayout>
                     <androidx.appcompat.widget.SwitchCompat
                         android:id="@+id/switchSetAutoOpen"
@@ -217,7 +233,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:text="Navigation" />
+                    android:text="@string/ad_navigation" />
 
                 <LinearLayout
                     android:id="@+id/rowSetMapApp"
@@ -227,6 +243,7 @@
                     android:focusable="true">
 
                     <ImageView
+            android:importantForAccessibility="no"
                         style="@style/Widget.ApexDrive.RowIcon"
                         android:src="@drawable/ic_sym_map" />
 
@@ -240,7 +257,7 @@
                             style="@style/Widget.ApexDrive.RowTitle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Map app" />
+                            android:text="@string/ad_map_app" />
 
                         <TextView
                             android:id="@+id/tvSetMapApp"
@@ -266,6 +283,7 @@
                     android:focusable="true">
 
                     <ImageView
+            android:importantForAccessibility="no"
                         style="@style/Widget.ApexDrive.RowIcon"
                         android:src="@drawable/ic_sym_my_location" />
 
@@ -279,14 +297,14 @@
                             style="@style/Widget.ApexDrive.RowTitle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Restart GPS" />
+                            android:text="@string/ad_restart_gps" />
 
                         <TextView
                             android:id="@+id/tvSetGps"
                             style="@style/Widget.ApexDrive.RowDetail"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Use if the position stops updating" />
+                            android:text="@string/ad_use_if_the_position_stops_updating" />
                     </LinearLayout>
                 </LinearLayout>
 
@@ -298,6 +316,7 @@
                     android:focusable="true">
 
                     <ImageView
+            android:importantForAccessibility="no"
                         style="@style/Widget.ApexDrive.RowIcon"
                         android:src="@drawable/ic_sym_thermostat" />
 
@@ -311,14 +330,14 @@
                             style="@style/Widget.ApexDrive.RowTitle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Online GPS weather" />
+                            android:text="@string/ad_online_gps_weather" />
 
                         <TextView
                             android:id="@+id/tvSetOnlineWeather"
                             style="@style/Widget.ApexDrive.RowDetail"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Sends rounded position to Open-Meteo" />
+                            android:text="@string/ad_sends_rounded_position_to_open_meteo" />
                     </LinearLayout>
                     <androidx.appcompat.widget.SwitchCompat
                         android:id="@+id/switchSetOnlineWeather"
@@ -343,7 +362,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:text="Audio" />
+                    android:text="@string/ad_audio" />
 
                 <LinearLayout
                     android:id="@+id/rowSetRadioApp"
@@ -353,6 +372,7 @@
                     android:focusable="true">
 
                     <ImageView
+            android:importantForAccessibility="no"
                         style="@style/Widget.ApexDrive.RowIcon"
                         android:src="@drawable/ic_sym_radio" />
 
@@ -366,7 +386,7 @@
                             style="@style/Widget.ApexDrive.RowTitle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Radio app" />
+                            android:text="@string/ad_radio_app" />
 
                         <TextView
                             android:id="@+id/tvSetRadioApp"
@@ -392,6 +412,7 @@
                     android:focusable="true">
 
                     <ImageView
+            android:importantForAccessibility="no"
                         style="@style/Widget.ApexDrive.RowIcon"
                         android:src="@drawable/ic_sym_equalizer" />
 
@@ -405,14 +426,14 @@
                             style="@style/Widget.ApexDrive.RowTitle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Equaliser" />
+                            android:text="@string/ad_equaliser" />
 
                         <TextView
                             android:id="@+id/tvSetEqualiser"
                             style="@style/Widget.ApexDrive.RowDetail"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Head unit sound settings" />
+                            android:text="@string/ad_head_unit_sound_settings" />
                     </LinearLayout>
                     <ImageView
                         android:layout_width="32dp"
@@ -431,6 +452,7 @@
                     android:focusable="true">
 
                     <ImageView
+            android:importantForAccessibility="no"
                         style="@style/Widget.ApexDrive.RowIcon"
                         android:src="@drawable/ic_sym_music_note" />
 
@@ -444,14 +466,14 @@
                             style="@style/Widget.ApexDrive.RowTitle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Media sync access" />
+                            android:text="@string/ad_media_sync_access" />
 
                         <TextView
                             android:id="@+id/tvSetMediaAccess"
                             style="@style/Widget.ApexDrive.RowDetail"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Allow notification access for track info and album art" />
+                            android:text="@string/ad_allow_notification_access_for_track_info_and_album" />
                     </LinearLayout>
                     <ImageView
                         android:layout_width="32dp"
@@ -475,7 +497,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:text="Display" />
+                    android:text="@string/ad_display" />
 
                 <LinearLayout
                     android:id="@+id/rowSetAutoNight"
@@ -485,6 +507,7 @@
                     android:focusable="true">
 
                     <ImageView
+            android:importantForAccessibility="no"
                         style="@style/Widget.ApexDrive.RowIcon"
                         android:src="@drawable/ic_sym_schedule" />
 
@@ -498,14 +521,14 @@
                             style="@style/Widget.ApexDrive.RowTitle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Automatic Day and Night" />
+                            android:text="@string/ad_automatic_day_and_night" />
 
                         <TextView
                             android:id="@+id/tvSetAutoNight"
                             style="@style/Widget.ApexDrive.RowDetail"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Night at sunset, Day at sunrise" />
+                            android:text="@string/ad_night_at_sunset_day_at_sunrise" />
                     </LinearLayout>
                     <androidx.appcompat.widget.SwitchCompat
                         android:id="@+id/switchSetAutoNight"
@@ -525,6 +548,7 @@
                     android:focusable="true">
 
                     <ImageView
+            android:importantForAccessibility="no"
                         style="@style/Widget.ApexDrive.RowIcon"
                         android:src="@drawable/ic_sym_dark_mode" />
 
@@ -538,14 +562,14 @@
                             style="@style/Widget.ApexDrive.RowTitle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Night theme" />
+                            android:text="@string/ad_night_theme" />
 
                         <TextView
                             android:id="@+id/tvSetNight"
                             style="@style/Widget.ApexDrive.RowDetail"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Dark surfaces for driving at night" />
+                            android:text="@string/ad_dark_surfaces_for_driving_at_night" />
                     </LinearLayout>
                     <androidx.appcompat.widget.SwitchCompat
                         android:id="@+id/switchSetNight"
@@ -565,6 +589,7 @@
                     android:focusable="true">
 
                     <ImageView
+            android:importantForAccessibility="no"
                         style="@style/Widget.ApexDrive.RowIcon"
                         android:src="@drawable/ic_sym_speed" />
 
@@ -578,7 +603,7 @@
                             style="@style/Widget.ApexDrive.RowTitle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Units" />
+                            android:text="@string/ad_units" />
 
                         <TextView
                             android:id="@+id/tvSetUnits"
@@ -598,12 +623,12 @@
                         <TextView
                             android:id="@+id/segUnitKmh"
                             style="@style/Widget.ApexDrive.Segment"
-                            android:text="km/h" />
+                            android:text="@string/ad_km_h" />
 
                         <TextView
                             android:id="@+id/segUnitMph"
                             style="@style/Widget.ApexDrive.Segment"
-                            android:text="mph" />
+                            android:text="@string/ad_mph" />
                     </LinearLayout>
                 </LinearLayout>
 
@@ -615,6 +640,7 @@
                     android:focusable="true">
 
                     <ImageView
+            android:importantForAccessibility="no"
                         style="@style/Widget.ApexDrive.RowIcon"
                         android:src="@drawable/ic_sym_thermostat" />
 
@@ -628,14 +654,14 @@
                             style="@style/Widget.ApexDrive.RowTitle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Temperature unit" />
+                            android:text="@string/ad_temperature_unit" />
 
                         <TextView
                             android:id="@+id/tvSetTempUnits"
                             style="@style/Widget.ApexDrive.RowDetail"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Degrees Celsius" />
+                            android:text="@string/ad_degrees_celsius" />
                     </LinearLayout>
                     <LinearLayout
                         android:layout_width="wrap_content"
@@ -648,12 +674,12 @@
                         <TextView
                             android:id="@+id/segTempC"
                             style="@style/Widget.ApexDrive.Segment"
-                            android:text="°C" />
+                            android:text="@string/ad__c" />
 
                         <TextView
                             android:id="@+id/segTempF"
                             style="@style/Widget.ApexDrive.Segment"
-                            android:text="°F" />
+                            android:text="@string/ad__f" />
                     </LinearLayout>
                 </LinearLayout>
 
@@ -665,6 +691,7 @@
                     android:focusable="true">
 
                     <ImageView
+            android:importantForAccessibility="no"
                         style="@style/Widget.ApexDrive.RowIcon"
                         android:src="@drawable/ic_sym_schedule" />
 
@@ -678,7 +705,7 @@
                             style="@style/Widget.ApexDrive.RowTitle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="24-hour clock" />
+                            android:text="@string/ad_24_hour_clock" />
 
                         <TextView
                             android:id="@+id/tvSetClock"
@@ -705,6 +732,7 @@
                     android:focusable="true">
 
                     <ImageView
+            android:importantForAccessibility="no"
                         style="@style/Widget.ApexDrive.RowIcon"
                         android:src="@drawable/ic_sym_thermostat" />
 
@@ -718,14 +746,14 @@
                             style="@style/Widget.ApexDrive.RowTitle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="AC climate popup (over all apps)" />
+                            android:text="@string/ad_ac_climate_popup_over_all_apps" />
 
                         <TextView
                             android:id="@+id/tvSetAcOverlay"
                             style="@style/Widget.ApexDrive.RowDetail"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Shows climate HUD over CarPlay and all apps" />
+                            android:text="@string/ad_shows_climate_hud_over_carplay_and_all_apps" />
                     </LinearLayout>
                     <androidx.appcompat.widget.SwitchCompat
                         android:id="@+id/switchSetAcOverlay"
@@ -757,7 +785,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:text="Advanced" />
+                    android:text="@string/ad_advanced" />
 
                 <LinearLayout
                     android:id="@+id/rowSetFactory"
@@ -767,6 +795,7 @@
                     android:focusable="true">
 
                     <ImageView
+            android:importantForAccessibility="no"
                         style="@style/Widget.ApexDrive.RowIcon"
                         android:src="@drawable/ic_sym_factory" />
 
@@ -780,14 +809,14 @@
                             style="@style/Widget.ApexDrive.RowTitle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Factory settings" />
+                            android:text="@string/ad_factory_settings" />
 
                         <TextView
                             android:id="@+id/tvSetFactory"
                             style="@style/Widget.ApexDrive.RowDetail"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Head unit setup. Change with care" />
+                            android:text="@string/ad_head_unit_setup_change_with_care" />
                     </LinearLayout>
                     <ImageView
                         android:layout_width="32dp"
@@ -806,6 +835,7 @@
                     android:focusable="true">
 
                     <ImageView
+            android:importantForAccessibility="no"
                         style="@style/Widget.ApexDrive.RowIcon"
                         android:src="@drawable/ic_sym_settings" />
 
@@ -819,14 +849,14 @@
                             style="@style/Widget.ApexDrive.RowTitle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Android settings" />
+                            android:text="@string/ad_android_settings" />
 
                         <TextView
                             android:id="@+id/tvSetAndroid"
                             style="@style/Widget.ApexDrive.RowDetail"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="System settings of the head unit" />
+                            android:text="@string/ad_system_settings_of_the_head_unit" />
                     </LinearLayout>
                     <ImageView
                         android:layout_width="32dp"
@@ -845,6 +875,7 @@
                     android:focusable="true">
 
                     <ImageView
+            android:importantForAccessibility="no"
                         style="@style/Widget.ApexDrive.RowIcon"
                         android:src="@drawable/ic_sym_bluetooth" />
 
@@ -858,14 +889,14 @@
                             style="@style/Widget.ApexDrive.RowTitle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Bluetooth" />
+                            android:text="@string/ad_bluetooth" />
 
                         <TextView
                             android:id="@+id/tvSetBluetooth"
                             style="@style/Widget.ApexDrive.RowDetail"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Bluetooth app on the head unit" />
+                            android:text="@string/ad_bluetooth_app_on_the_head_unit" />
                     </LinearLayout>
                     <ImageView
                         android:layout_width="32dp"
@@ -884,6 +915,7 @@
                     android:focusable="true">
 
                     <ImageView
+            android:importantForAccessibility="no"
                         style="@style/Widget.ApexDrive.RowIcon"
                         android:src="@drawable/ic_sym_restart_alt" />
 
@@ -897,14 +929,14 @@
                             style="@style/Widget.ApexDrive.RowTitle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Restart ApexDrive" />
+                            android:text="@string/ad_restart_apexdrive" />
 
                         <TextView
                             android:id="@+id/tvSetRestart"
                             style="@style/Widget.ApexDrive.RowDetail"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Reloads the launcher" />
+                            android:text="@string/ad_reloads_the_launcher" />
                     </LinearLayout>
                 </LinearLayout>
 
@@ -916,6 +948,7 @@
                     android:focusable="true">
 
                     <ImageView
+            android:importantForAccessibility="no"
                         style="@style/Widget.ApexDrive.RowIcon"
                         android:src="@drawable/ic_sym_info" />
 
@@ -929,13 +962,13 @@
                             style="@style/Widget.ApexDrive.RowTitle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Head unit report" />
+                            android:text="@string/ad_head_unit_report" />
 
                         <TextView
                             style="@style/Widget.ApexDrive.RowDetail"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Details to send when something doesn't work" />
+                            android:text="@string/ad_details_to_send_when_something_doesn_t_work" />
                     </LinearLayout>
                 </LinearLayout>
 
@@ -947,6 +980,7 @@
                     android:focusable="true">
 
                     <ImageView
+            android:importantForAccessibility="no"
                         style="@style/Widget.ApexDrive.RowIcon"
                         android:src="@drawable/ic_sym_sensors" />
 
@@ -960,13 +994,13 @@
                             style="@style/Widget.ApexDrive.RowTitle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Test car buttons" />
+                            android:text="@string/ad_test_car_buttons" />
 
                         <TextView
                             style="@style/Widget.ApexDrive.RowDetail"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Check if steering wheel &amp; media buttons reach Android or the MCU" />
+                            android:text="@string/ad_check_if_steering_wheel_and_media_buttons_reach_an" />
                     </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
@@ -983,7 +1017,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:text="About" />
+                    android:text="@string/ad_about" />
 
                 <!-- Filled from AboutInfo when About is first opened. -->
                 <LinearLayout

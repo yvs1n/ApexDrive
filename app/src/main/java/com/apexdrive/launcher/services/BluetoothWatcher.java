@@ -319,6 +319,8 @@ public class BluetoothWatcher {
             } else if (twAct == TW_BT_STATE_DISCONNECTED) {
                 twBtKnown = true;
                 twBtConnected = false;
+                twBtName = "";
+                twBtAddress = "";
                 addLog("com.tw.bt disconnected");
                 refresh("com.tw.bt disconnected", false);
             }
@@ -330,6 +332,8 @@ public class BluetoothWatcher {
         } else if (ACTION_TW_BT_DISCONNECTED_SIMPLE.equals(action)) {
             twBtKnown = true;
             twBtConnected = false;
+            twBtName = "";
+            twBtAddress = "";
             refresh("broadcast " + action, false);
         } else if (ACTION_ZLINK_STATUS.equals(action)) {
             String st = intent.getStringExtra("status");

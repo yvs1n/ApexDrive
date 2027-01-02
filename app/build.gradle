@@ -20,24 +20,10 @@ android {
         resConfigs "en"
     }
 
-    // Stable signing key from environment variables (CI secrets). Without them the
-    // build falls back to the normal debug key. Never commit a keystore or password.
-    def signingKeystore = System.getenv("SIGNING_KEYSTORE_FILE")
-    def hasSigningKey = signingKeystore != null && file(signingKeystore).exists()
-    if (hasSigningKey) {
-        signingConfigs {
-            ci {
-                storeFile file(signingKeystore)
-                storePassword System.getenv("SIGNING_KEYSTORE_PASSWORD")
-                keyAlias System.getenv("SIGNING_KEY_ALIAS")
-                keyPassword System.getenv("SIGNING_KEY_PASSWORD")
-            }
-        }
-    }
-
     buildTypes {
         debug {
-            if (hasSigningKey) signingConfig signingConfigs.ci
+            applicationIdSuffix ".debug"
+            manifestPlaceholders = [appLabel: "ApexDrive Debug"]
         }
         release {
             // R8 shrinks and optimises the code and drops unused resources: a smaller APK
@@ -45,8 +31,8 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            // Without CI secrets, sign with the debug key so the APK still installs.
-            signingConfig hasSigningKey ? signingConfigs.ci : signingConfigs.debug
+            // CI signs the unsigned artifact outside Gradle, only after verification.
+            if (System.getenv("CI_UNSIGNED") != "true") signingConfig signingConfigs.debug
         }
     }
 
@@ -58,9 +44,8 @@ android {
     lint {
         // targetSdk 28 is deliberate for head units; see "Why targetSdk 28" in README.md.
         disable "ExpiredTargetSdkVersion"
-        // Report only until the existing errors (see the lint report artifact) are fixed;
-        // then remove this line so lint gates CI.
-        abortOnError false
+        // All lint errors are resolved (0 errors); fail the build on any new lint error.
+        abortOnError true
     }
 
     // Views are looked up with findViewById; ViewBinding is not used.

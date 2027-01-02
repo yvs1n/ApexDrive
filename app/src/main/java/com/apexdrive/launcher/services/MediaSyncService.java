@@ -207,13 +207,25 @@ public class MediaSyncService extends NotificationListenerService {
                 // A real media session wins over vendor broadcasts while it is playing.
                 if (isSessionPlaying()) return;
                 if (ACTION_TW_BTMUSIC_RECV.equals(intent.getAction())) {
-                    if (track != null && !track.trim().isEmpty()) {
-                        holder.publish(track.trim(), artist != null ? artist.trim() : "", null, true, null, "com.tw.bt");
+                    MediaStateHolder.Snapshot previous = holder.getSnapshot();
+                    boolean sameSource = "com.tw.bt".equals(previous.sourcePackage);
+                    if (track != null && !track.trim().isEmpty() || sameSource) {
+                        boolean twPlaying = sameSource && previous.playing;
+                        if (track == null || track.trim().isEmpty()) {
+                            track = previous.title == null ? "" : previous.title;
+                            artist = previous.artist;
+                        }
+                        if (intent.hasExtra("playing")) twPlaying = intent.getBooleanExtra("playing", true);
+                        else if (intent.hasExtra("isPlaying")) twPlaying = intent.getBooleanExtra("isPlaying", true);
+                        else if (intent.hasExtra("playstate")) twPlaying = intent.getBooleanExtra("playstate", true);
+                        artRequest++;
+                        holder.publish(track.trim(), artist != null ? artist.trim() : "", null, twPlaying, null, "com.tw.bt");
                     }
                     return;
                 }
                 if (track != null && !track.trim().isEmpty()) {
                     // No invented artist text and no art: vendor sources only give strings.
+                    artRequest++;
                     holder.publish(track, artist, null, playing, null, null);
                 }
             }
@@ -254,7 +266,8 @@ public class MediaSyncService extends NotificationListenerService {
         artRequest++;
         lastArtId = null;
         lastArt = null;
-        if (holder.getSnapshot().sourcePackage != null) holder.clear();
+        String pkg = holder.getSnapshot().sourcePackage;
+        if (pkg != null && !"com.tw.bt".equals(pkg)) holder.clear();
     }
 
     /**
@@ -267,6 +280,9 @@ public class MediaSyncService extends NotificationListenerService {
         PlaybackState st = controller.getPlaybackState();
         boolean playing = st != null && st.getState() == PlaybackState.STATE_PLAYING;
 
+        MediaStateHolder.Snapshot visible = holder.getSnapshot();
+        if (!playing && "com.tw.bt".equals(visible.sourcePackage)
+                && !"com.tw.bt".equals(controller.getPackageName())) return;
         String title = null, artist = null, album = null, artUri = null;
         Bitmap art = null;
         if (md != null) {
@@ -396,15 +412,15 @@ public class MediaSyncService extends NotificationListenerService {
 
     /** Pauses playback. One path: the active session, else a single PAUSE key. */
     public static void pauseAllMedia(Context context) {
-        MediaController controller = sActiveController;
-        if (controller != null) {
-            try {
-                controller.getTransportControls().pause();
-                return;
-            } catch (Exception ignored) {}
+        sendMediaKey(context, KeyEvent.KEYCODE_MEDIA_PAUSE);
+    }
+
+    /** Pure helper: chooses Topway BT Music pause vs play command based on current snapshot. */
+    static int topwayToggleCommand(MediaStateHolder.Snapshot snap) {
+        if (snap != null && "com.tw.bt".equals(snap.sourcePackage) && snap.playing) {
+            return TW_BTMUSIC_CMD_PAUSE;
         }
-        sendTopwayBtMusicCmd(context, TW_BTMUSIC_CMD_PAUSE);
-        dispatchMediaKey(context, KeyEvent.KEYCODE_MEDIA_PAUSE);
+        return TW_BTMUSIC_CMD_PLAY;
     }
 
     /**
@@ -412,54 +428,53 @@ public class MediaSyncService extends NotificationListenerService {
      * exactly one command. Never PLAY followed by PLAY_PAUSE.
      */
     public static void togglePlayPause(Context context) {
-        MediaController controller = sActiveController;
-        if (controller != null) {
-            try {
-                PlaybackState state = controller.getPlaybackState();
-                boolean playing = state != null && state.getState() == PlaybackState.STATE_PLAYING;
-                if (playing) controller.getTransportControls().pause();
-                else controller.getTransportControls().play();
-                return;
-            } catch (Exception ignored) {}
-        }
-        // On Topway units, com.tw.bt handles AVRCP play/pause via its launcher bridge.
-        sendTopwayBtMusicCmd(context, TW_BTMUSIC_CMD_PLAY);
-        dispatchMediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE);
+        sendMediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE);
     }
 
-    /**
-     * Sends one transport command: through the active session if there is one, otherwise a
-     * single key down/up pair (plus Topway's com.tw.bt AVRCP bridge when on a Topway unit).
-     */
     public static void sendMediaKey(Context context, int keyCode) {
+        MediaStateHolder.Snapshot snap = MediaStateHolder.getInstance().getSnapshot();
         MediaController controller = sActiveController;
-        if (controller != null) {
-            try {
+        try {
+            PlaybackState state = controller == null ? null : controller.getPlaybackState();
+            boolean playing = state != null && state.getState() == PlaybackState.STATE_PLAYING;
+            PlaybackPolicy.Route route = PlaybackPolicy.route(snap.sourcePackage,
+                    controller == null ? null : controller.getPackageName(), playing, TwCarData.isAvailable());
+            if (route == PlaybackPolicy.Route.CONTROLLER && controller != null) {
                 MediaController.TransportControls tc = controller.getTransportControls();
                 switch (keyCode) {
-                    case KeyEvent.KEYCODE_MEDIA_NEXT: tc.skipToNext(); return;
-                    case KeyEvent.KEYCODE_MEDIA_PREVIOUS: tc.skipToPrevious(); return;
-                    case KeyEvent.KEYCODE_MEDIA_PLAY: tc.play(); return;
-                    case KeyEvent.KEYCODE_MEDIA_PAUSE: tc.pause(); return;
-                    case KeyEvent.KEYCODE_MEDIA_STOP: tc.stop(); return;
-                    case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: togglePlayPause(context); return;
-                    default: break;
+                    case KeyEvent.KEYCODE_MEDIA_NEXT: tc.skipToNext(); break;
+                    case KeyEvent.KEYCODE_MEDIA_PREVIOUS: tc.skipToPrevious(); break;
+                    case KeyEvent.KEYCODE_MEDIA_PLAY: tc.play(); break;
+                    case KeyEvent.KEYCODE_MEDIA_PAUSE: tc.pause(); break;
+                    case KeyEvent.KEYCODE_MEDIA_STOP: tc.stop(); break;
+                    case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
+                        if (playing) tc.pause(); else tc.play();
+                        break;
                 }
-            } catch (Exception ignored) {}
+            } else if (route == PlaybackPolicy.Route.TOPWAY) {
+                int cmd;
+                switch (keyCode) {
+                    case KeyEvent.KEYCODE_MEDIA_NEXT: cmd = TW_BTMUSIC_CMD_NEXT; break;
+                    case KeyEvent.KEYCODE_MEDIA_PREVIOUS: cmd = TW_BTMUSIC_CMD_PREV; break;
+                    case KeyEvent.KEYCODE_MEDIA_PLAY: cmd = TW_BTMUSIC_CMD_PLAY; break;
+                    case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: cmd = topwayToggleCommand(snap); break;
+                    default: cmd = TW_BTMUSIC_CMD_PAUSE;
+                }
+                sendTopwayBtMusicCmd(context, cmd);
+                if (cmd == TW_BTMUSIC_CMD_PLAY || cmd == TW_BTMUSIC_CMD_PAUSE) {
+                    MediaStateHolder.getInstance().publish(snap.title, snap.artist, snap.album,
+                            cmd == TW_BTMUSIC_CMD_PLAY, snap.art, snap.sourcePackage);
+                }
+            } else {
+                dispatchMediaKey(context, keyCode);
+            }
+        } catch (RuntimeException e) {
+            android.util.Log.w("ApexMedia", "Media command unavailable", e);
         }
-        if (keyCode == KeyEvent.KEYCODE_MEDIA_NEXT) {
-            sendTopwayBtMusicCmd(context, TW_BTMUSIC_CMD_NEXT);
-        } else if (keyCode == KeyEvent.KEYCODE_MEDIA_PREVIOUS) {
-            sendTopwayBtMusicCmd(context, TW_BTMUSIC_CMD_PREV);
-        } else if (keyCode == KeyEvent.KEYCODE_MEDIA_PLAY) {
-            sendTopwayBtMusicCmd(context, TW_BTMUSIC_CMD_PLAY);
-        } else if (keyCode == KeyEvent.KEYCODE_MEDIA_PAUSE || keyCode == KeyEvent.KEYCODE_MEDIA_STOP) {
-            sendTopwayBtMusicCmd(context, TW_BTMUSIC_CMD_PAUSE);
-        }
-        dispatchMediaKey(context, keyCode);
     }
 
     private static void dispatchMediaKey(Context context, int keyCode) {
+        if (context == null) return;
         AudioManager audioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
         if (audioManager == null) return;
         // KeyEvent expects uptimeMillis, not wall-clock time.

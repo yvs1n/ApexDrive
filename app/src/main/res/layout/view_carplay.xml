@@ -50,7 +50,7 @@
                     android:layout_height="wrap_content"
                     android:singleLine="true"
                     android:ellipsize="end"
-                    android:text="No phone connected" />
+                    android:text="@string/ad_no_phone_connected" />
 
                 <LinearLayout
                     android:layout_width="wrap_content"
@@ -74,7 +74,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
                         android:textSize="@dimen/ad_text_label"
-                        android:text="Not connected" />
+                        android:text="@string/ad_not_connected" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
@@ -87,7 +87,7 @@
             android:layout_marginTop="16dp"
             android:maxWidth="400dp"
             android:textColor="@color/ad_label_2"
-            android:text="Connect your phone with Bluetooth, then open CarPlay." />
+            android:text="@string/ad_connect_your_phone_with_bluetooth_then_open_carpla" />
 
         <com.apexdrive.launcher.ui.CenteredIconButton
             android:id="@+id/btnLaunchCarPlayFull"
@@ -95,7 +95,7 @@
             android:layout_width="match_parent"
             android:layout_marginTop="16dp"
             app:drawableStartCompat="@drawable/ic_btn_cast"
-            android:text="Open CarPlay" />
+            android:text="@string/ad_open_carplay" />
 
         <LinearLayout
             android:id="@+id/rowAutoOpen"
@@ -105,6 +105,7 @@
             android:focusable="true">
 
             <ImageView
+            android:importantForAccessibility="no"
                 style="@style/Widget.ApexDrive.RowIcon"
                 android:src="@drawable/ic_sym_bolt" />
 
@@ -118,14 +119,14 @@
                     style="@style/Widget.ApexDrive.RowTitle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Open automatically" />
+                    android:text="@string/ad_open_automatically" />
 
                 <TextView
                     android:id="@+id/tvAutoOpenDetail"
                     style="@style/Widget.ApexDrive.RowDetail"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="When your phone connects" />
+                    android:text="@string/ad_when_your_phone_connects" />
             </LinearLayout>
 
             <androidx.appcompat.widget.SwitchCompat
@@ -146,6 +147,7 @@
             android:focusable="true">
 
             <ImageView
+            android:importantForAccessibility="no"
                 style="@style/Widget.ApexDrive.RowIcon"
                 android:src="@drawable/ic_sym_bluetooth" />
 
@@ -159,13 +161,13 @@
                     style="@style/Widget.ApexDrive.RowTitle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Phone settings" />
+                    android:text="@string/ad_phone_settings" />
 
                 <TextView
                     style="@style/Widget.ApexDrive.RowDetail"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Manage, pair, and delete phones" />
+                    android:text="@string/ad_manage_pair_and_delete_phones" />
             </LinearLayout>
 
             <ImageView
@@ -190,7 +192,7 @@
 
         <TextView
             style="@style/Widget.ApexDrive.TileHeader"
-            android:text="Other phones" />
+            android:text="@string/ad_other_phones" />
 
         <ScrollView
             android:layout_width="match_parent"
@@ -219,6 +221,7 @@
                     android:focusable="true">
 
                     <ImageView
+            android:importantForAccessibility="no"
                         android:id="@+id/ivPairIcon"
                         style="@style/Widget.ApexDrive.RowIcon"
                         android:src="@drawable/ic_sym_add" />
@@ -234,14 +237,14 @@
                             style="@style/Widget.ApexDrive.RowTitle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Pair a phone" />
+                            android:text="@string/ad_pair_a_phone" />
 
                         <TextView
                             android:id="@+id/tvPairDetail"
                             style="@style/Widget.ApexDrive.RowDetail"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="About 1 minute" />
+                            android:text="@string/ad_about_1_minute" />
                     </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
@@ -257,7 +260,7 @@
                 style="@style/TextAppearance.ApexDrive.Label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="CarPlay not starting?" />
+                android:text="@string/ad_carplay_not_starting" />
 
             <Button
                 android:id="@+id/btnShowSteps"
@@ -265,8 +268,9 @@
                 android:layout_width="wrap_content"
                 android:layout_marginTop="4dp"
                 android:paddingStart="0dp"
+                android:paddingEnd="12dp"
                 android:gravity="start|center_vertical"
-                android:text="Show steps" />
+                android:text="@string/ad_show_steps" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

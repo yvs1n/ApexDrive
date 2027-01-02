@@ -68,6 +68,7 @@ public final class TopwayBtManager {
 
     private HandlerThread thread;
     private Handler handler;
+    private Runnable pendingSwitchRunnable;
     private volatile Object tw;
     private final Object[] cachedWrites = new Object[6];
     private static final Object MISSING_METHOD = new Object();
@@ -109,6 +110,20 @@ public final class TopwayBtManager {
             if (ch != ':' && ch != '-' && ch != ' ') sb.append(ch);
         }
         return sb.toString();
+    }
+
+    /** True when two MAC strings represent the same address regardless of ':'/'-' formatting. */
+    public static boolean sameMac(String a, String b) {
+        String ca = canonicalMac(a);
+        return !ca.isEmpty() && ca.equals(canonicalMac(b));
+    }
+
+    /** Masks all but the last two bytes (4 hex chars) of either colon or colonless MACs. */
+    public static String maskMac(String mac) {
+        String c = canonicalMac(mac);
+        if (c.length() < 4) return "??";
+        String tail = c.substring(c.length() - 4);
+        return "xx:xx:xx:xx:" + tail.substring(0, 2) + ":" + tail.substring(2);
     }
 
     /** Guards against the head unit's own BT name (e.g. "SantafemR") leaking as a phone name. */
@@ -275,9 +290,10 @@ public final class TopwayBtManager {
                 } else if (!s3.isEmpty()) {
                     String mac = normalizeMac(s3);
                     synchronized (pairedMap) {
+                        removeByCanonicalLocked(mac);
                         pairedMap.put(mac, new Device(mac, s4));
                     }
-                    logEvent("paired: " + s4 + " (" + mac + ")");
+                    logEvent("paired: " + maskMac(mac));
                 }
                 notifyListeners();
                 break;
@@ -290,7 +306,7 @@ public final class TopwayBtManager {
                     if (!s3.isEmpty()) connectedMac = normalizeMac(s3);
                     String fallback = findPairedNameLocked(connectedMac);
                     connectedName = sanitizeConnectedName(s4, localName, fallback);
-                    logEvent("connected: " + connectedName + " (" + connectedMac + ") state=" + arg1);
+                    logEvent("connected: " + maskMac(connectedMac) + " state=" + arg1);
                 } else {
                     connectedMac = "";
                     connectedName = "";
@@ -308,7 +324,7 @@ public final class TopwayBtManager {
                     synchronized (discoveredMap) {
                         discoveredMap.put(mac, new Device(mac, s4));
                     }
-                    logEvent("found: " + s4 + " (" + mac + ")");
+                    logEvent("found: " + maskMac(mac));
                 }
                 notifyListeners();
                 break;
@@ -377,13 +393,14 @@ public final class TopwayBtManager {
 
     /** Connects specifically to the given MAC address (matches com.tw.bt/y & com.tw.bt/u). */
     public void connectDevice(String mac) {
-        final String target = normalizeMac(mac);
+        final String target = resolveWireMac(mac);
         if (target.isEmpty()) return;
         ensureStarted();
         if (handler == null) return;
         handler.post(() -> {
+            cancelPendingSwitchLocked();
             if (!openOk) return;
-            logEvent("connect -> " + target);
+            logEvent("connect -> " + maskMac(target));
             write2(0x1c, 0); // stop scan before connecting
             scanning = false;
             write5(0x26, 1, 0, target, null);
@@ -396,6 +413,7 @@ public final class TopwayBtManager {
         ensureStarted();
         if (handler == null) return;
         handler.post(() -> {
+            cancelPendingSwitchLocked();
             if (!openOk) return;
             logEvent("disconnect current");
             write2(0x06, 0);
@@ -404,48 +422,90 @@ public final class TopwayBtManager {
 
     /** Disconnects current phone and then connects specifically to {@code mac} after 700 ms. */
     public void switchToDevice(String mac) {
-        final String target = normalizeMac(mac);
+        final String target = resolveWireMac(mac);
         if (target.isEmpty()) return;
         ensureStarted();
         if (handler == null) return;
         handler.post(() -> {
+            cancelPendingSwitchLocked();
             if (!openOk) return;
-            logEvent("switch -> " + target);
+            logEvent("switch -> " + maskMac(target));
             write2(0x06, 0);
-            handler.postDelayed(() -> {
+            Runnable delayed = () -> {
+                pendingSwitchRunnable = null;
                 if (!openOk) return;
                 write5(0x26, 1, 0, target, null);
                 write5(0x06, 1, 0, target, null);
-            }, 700L);
+            };
+            pendingSwitchRunnable = delayed;
+            handler.postDelayed(delayed, 700L);
         });
     }
 
     /** Removes / unpairs a specific device by MAC address (matches com.tw.bt/z). */
     public void removeDevice(String mac) {
-        final String target = normalizeMac(mac);
-        if (target.isEmpty()) return;
+        final String wireTarget = resolveWireMac(mac);
+        if (wireTarget.isEmpty()) return;
         ensureStarted();
         synchronized (pairedMap) {
-            pairedMap.remove(target);
+            removeByCanonicalLocked(wireTarget);
         }
         notifyListeners();
         if (handler == null) return;
         handler.post(() -> {
+            cancelPendingSwitchLocked();
             if (!openOk) return;
-            logEvent("remove -> " + target);
-            write5(0x26, 2, 0, target, null);
+            logEvent("remove -> " + maskMac(wireTarget));
+            write5(0x26, 2, 0, wireTarget, null);
             handler.postDelayed(this::refreshPairedDevices, 600L);
         });
+    }
+
+    public void cancelPendingSwitch() {
+        if (handler != null) handler.post(this::cancelPendingSwitchLocked);
+    }
+
+    private void cancelPendingSwitchLocked() {
+        if (pendingSwitchRunnable != null && handler != null) {
+            handler.removeCallbacks(pendingSwitchRunnable);
+            pendingSwitchRunnable = null;
+        }
+    }
+
+    private String resolveWireMac(String mac) {
+        String norm = normalizeMac(mac);
+        String key = canonicalMac(norm);
+        if (key.isEmpty()) return "";
+        synchronized (pairedMap) {
+            for (Device d : pairedMap.values()) {
+                if (d != null && key.equals(canonicalMac(d.mac))) {
+                    return d.mac;
+                }
+            }
+        }
+        return norm;
+    }
+
+    private void removeByCanonicalLocked(String mac) {
+        String key = canonicalMac(mac);
+        if (key.isEmpty()) return;
+        java.util.Iterator<Map.Entry<String, Device>> it = pairedMap.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<String, Device> e = it.next();
+            if (key.equals(canonicalMac(e.getKey()))) {
+                it.remove();
+            }
+        }
     }
 
     public String getDiagnostics() {
         StringBuilder sb = new StringBuilder();
         sb.append("TopwayBt(ch=8): ").append(status);
-        if (!localName.isEmpty()) sb.append(" name=").append(localName);
-        if (!localPin.isEmpty()) sb.append(" pin=").append(localPin);
+        if (!localName.isEmpty()) sb.append(" name=set");
+        if (!localPin.isEmpty()) sb.append(" pin=set");
         sb.append(" paired=").append(getPairedDevices().size())
                 .append(" connected=").append(connected);
-        if (connected) sb.append(" (").append(connectedName).append(")");
+        if (connected && !connectedMac.isEmpty()) sb.append(" (").append(maskMac(connectedMac)).append(')');
         sb.append('\n');
         synchronized (eventLog) {
             for (String e : eventLog) sb.append("  ").append(e).append('\n');

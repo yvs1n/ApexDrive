@@ -58,6 +58,7 @@ public final class Skin implements LayoutInflater.Factory2 {
             R.color.ad_on_alert, R.color.ad_glass, R.color.ad_glass_solid, R.color.ad_glass_edge,
             R.color.ad_glass_hi, R.color.ad_scrim, R.color.ad_dim, R.color.ad_clear_glass
     };
+    private static final Token[] TOKENS = Token.values();
     private static final SparseIntArray TOKEN_OF = new SparseIntArray(COLOR_RES.length);
 
     static {
@@ -104,7 +105,7 @@ public final class Skin implements LayoutInflater.Factory2 {
     /** A design-system colour resource in the current look. */
     public int color(int colorRes) {
         int t = TOKEN_OF.get(colorRes, -1);
-        return t >= 0 ? look.color(Token.values()[t]) : ContextCompat.getColor(context, colorRes);
+        return t >= 0 ? look.color(TOKENS[t]) : ContextCompat.getColor(context, colorRes);
     }
 
     public int color(Token t) {
@@ -213,13 +214,15 @@ public final class Skin implements LayoutInflater.Factory2 {
             if (dtint != null && isColor((Integer) dtint)) {
                 TextViewCompat.setCompoundDrawableTintList(tv, ColorStateList.valueOf(color((Integer) dtint)));
             }
-            Object base = tv.getTag(R.id.skin_text_px);
-            if (base == null) {
-                base = tv.getTextSize();
-                tv.setTag(R.id.skin_text_px, base);
+            if (TextViewCompat.getAutoSizeTextType(tv) == TextViewCompat.AUTO_SIZE_TEXT_TYPE_NONE) {
+                Object base = tv.getTag(R.id.skin_text_px);
+                if (base == null) {
+                    base = tv.getTextSize();
+                    tv.setTag(R.id.skin_text_px, base);
+                }
+                float px = (Float) base * look.textScale();
+                if (Math.abs(px - tv.getTextSize()) > 0.1f) tv.setTextSize(TypedValue.COMPLEX_UNIT_PX, px);
             }
-            float px = (Float) base * look.textScale();
-            if (Math.abs(px - tv.getTextSize()) > 0.1f) tv.setTextSize(TypedValue.COMPLEX_UNIT_PX, px);
             if (v instanceof SwitchCompat) paintSwitch((SwitchCompat) v);
         } else if (v instanceof ImageView) {
             Object tint = v.getTag(R.id.skin_tint);
@@ -296,7 +299,9 @@ public final class Skin implements LayoutInflater.Factory2 {
             return states(PRESSED, shape(inner, pressed), FOCUSED, ring(inner, s1), ANY, shape(inner, s1));
         }
         if (res == R.drawable.ad_bg_btn_primary) {
-            return states(PRESSED, shape(PILL, color(Token.ACCENT_PRESSED)), ANY, shape(PILL, accent));
+            GradientDrawable focused = shape(PILL, accent);
+            focused.setStroke(dp(3), color(Token.LABEL_1));
+            return states(PRESSED, shape(PILL, color(Token.ACCENT_PRESSED)), FOCUSED, focused, ANY, shape(PILL, accent));
         }
         if (res == R.drawable.ad_bg_btn_secondary) {
             return states(PRESSED, shape(PILL, pressed), FOCUSED, ring(PILL, s3), ANY, shape(PILL, s3));
@@ -304,7 +309,9 @@ public final class Skin implements LayoutInflater.Factory2 {
         if (res == R.drawable.ad_bg_btn_quiet) {
             return states(PRESSED, shape(PILL, pressed), FOCUSED, ring(PILL, clear), ANY, shape(PILL, clear));
         }
-        if (res == R.drawable.ad_bg_btn_close) return states(PRESSED, shape(OVAL, pressed), ANY, shape(OVAL, s3));
+        if (res == R.drawable.ad_bg_btn_close) {
+            return states(PRESSED, shape(OVAL, pressed), FOCUSED, ring(OVAL, s3), ANY, shape(OVAL, s3));
+        }
         if (res == R.drawable.ad_bg_field) {
             GradientDrawable normal = shape(PILL, s1);
             normal.setStroke(dp(2), color(Token.OUTLINE));
@@ -317,8 +324,8 @@ public final class Skin implements LayoutInflater.Factory2 {
         if (res == R.drawable.ad_bg_glass_sheet) return glass(radius(r, R.dimen.ad_radius_sheet));
         if (res == R.drawable.ad_bg_notification) return glass(dp(40));
         if (res == R.drawable.ad_bg_list_item) {
-            return states(PRESSED, shape(control, pressed), SELECTED, shape(control, s3),
-                    ANY, shape(control, clear));
+            return states(PRESSED, shape(control, pressed), FOCUSED, ring(control, clear),
+                    SELECTED, shape(control, s3), ANY, shape(control, clear));
         }
         if (res == R.drawable.ad_bg_rail_item) {
             float rail = dp(20) * look.radiusScale();
@@ -327,7 +334,7 @@ public final class Skin implements LayoutInflater.Factory2 {
         }
         if (res == R.drawable.ad_bg_segment) return shape(PILL, s3);
         if (res == R.drawable.ad_bg_segment_item) {
-            return states(SELECTED, shape(PILL, color(Token.SEGMENT_SELECTED)), ANY, shape(PILL, clear));
+            return states(FOCUSED, ring(PILL, clear), SELECTED, shape(PILL, color(Token.SEGMENT_SELECTED)), ANY, shape(PILL, clear));
         }
         if (res == R.drawable.ad_bg_art) return shape(control, s2);
         if (res == R.drawable.ad_bg_avatar) return shape(OVAL, s2);

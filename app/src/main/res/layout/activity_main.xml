@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Shell from design/design-system.html: floating glass rail (8 px inset, 96 wide),
      floating glass status capsule (52 tall) and a 896 x 520 content area. -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<com.apexdrive.launcher.LauncherFrame xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/appRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -54,7 +55,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:fontFamily="@font/atkinson_next_semibold"
-            android:text="12:45" />
+            android:text="@string/clock_sample" />
 
         <!-- Temperature -->
         <LinearLayout
@@ -65,6 +66,7 @@
             android:gravity="center_vertical"
             android:clickable="true"
             android:focusable="true"
+            android:contentDescription="@string/ad_outside_temperature"
             android:background="@drawable/ad_bg_btn_quiet"
             android:paddingStart="8dp"
             android:paddingEnd="8dp">
@@ -73,7 +75,7 @@
                 android:layout_width="26dp"
                 android:layout_height="26dp"
                 android:src="@drawable/ic_sym_thermostat"
-                android:tint="@color/ad_label_1"
+                app:tint="@color/ad_label_1"
                 android:importantForAccessibility="no" />
 
             <TextView
@@ -89,7 +91,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
                 android:fontFamily="@font/atkinson_next_medium"
-                android:text="–" />
+                android:text="@string/no_reading" />
         </LinearLayout>
 
         <!-- GPS -->
@@ -106,7 +108,7 @@
                 android:layout_width="12dp"
                 android:layout_height="12dp"
                 android:src="@drawable/ad_dot"
-                android:tint="@color/ad_label_3"
+                app:tint="@color/ad_label_3"
                 android:importantForAccessibility="no" />
 
             <TextView
@@ -116,7 +118,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
                 android:fontFamily="@font/atkinson_next_medium"
-                android:text="GPS" />
+                android:text="@string/ad_gps" />
         </LinearLayout>
 
         <!-- Phone -->
@@ -129,6 +131,7 @@
             android:gravity="center_vertical"
             android:clickable="true"
             android:focusable="true"
+            android:contentDescription="@string/ad_phone_connection"
             android:background="@drawable/ad_bg_btn_quiet"
             android:paddingStart="8dp"
             android:paddingEnd="8dp">
@@ -138,7 +141,7 @@
                 android:layout_width="12dp"
                 android:layout_height="12dp"
                 android:src="@drawable/ad_dot"
-                android:tint="@color/ad_label_3"
+                app:tint="@color/ad_label_3"
                 android:importantForAccessibility="no" />
 
             <TextView
@@ -151,10 +154,10 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:fontFamily="@font/atkinson_next_medium"
-                android:text="No phone" />
+                android:text="@string/ad_no_phone" />
         </LinearLayout>
     </LinearLayout>
 
     <!-- Floating Climate HUD (appears briefly on CANbus 0x0509 AC dial changes) -->
     <include layout="@layout/overlay_ac_hud" />
-</FrameLayout>
+</com.apexdrive.launcher.LauncherFrame>

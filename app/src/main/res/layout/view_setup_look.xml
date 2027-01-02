@@ -12,7 +12,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="8dp"
-        android:text="Look" />
+        android:text="@string/ad_look" />
 
     <!-- Live preview: a small Home on the chosen wallpaper. Every change also applies to the whole launcher at once. -->
     <LinearLayout
@@ -36,14 +36,14 @@
             <TextView
                 style="@style/Widget.ApexDrive.TileHeader"
                 app:drawableStartCompat="@drawable/ic_hdr_speed"
-                android:text="Speed" />
+                android:text="@string/ad_speed" />
 
             <TextView
                 style="@style/TextAppearance.ApexDrive.Title"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:text="48" />
+                android:text="@string/speed_sample" />
         </LinearLayout>
 
         <LinearLayout
@@ -59,7 +59,7 @@
             <TextView
                 style="@style/Widget.ApexDrive.TileHeader"
                 app:drawableStartCompat="@drawable/ic_hdr_phone_iphone"
-                android:text="Phone" />
+                android:text="@string/ad_phone" />
 
             <View
                 android:layout_width="match_parent"
@@ -72,7 +72,7 @@
                 android:layout_height="48dp"
                 android:minHeight="48dp"
                 android:importantForAccessibility="no"
-                android:text="Open CarPlay" />
+                android:text="@string/ad_open_carplay" />
         </LinearLayout>
     </LinearLayout>
 
@@ -92,6 +92,7 @@
             android:gravity="center_vertical">
 
             <ImageView
+            android:importantForAccessibility="no"
                 style="@style/Widget.ApexDrive.RowIcon"
                 android:src="@drawable/ic_sym_palette" />
 
@@ -99,7 +100,7 @@
                 style="@style/Widget.ApexDrive.RowTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Style" />
+                android:text="@string/ad_style" />
 
             <TextView
                 android:id="@+id/tvLookStyle"
@@ -129,7 +130,12 @@
                 android:minWidth="0dp"
                 android:paddingStart="4dp"
                 android:paddingEnd="4dp"
-                android:text="Default" />
+                android:maxLines="1"
+                app:autoSizeTextType="uniform"
+                app:autoSizeMinTextSize="13dp"
+                app:autoSizeMaxTextSize="22dp"
+                app:autoSizeStepGranularity="1dp"
+                android:text="@string/ad_default" />
 
             <TextView
                 android:id="@+id/segLookStyle1"
@@ -139,7 +145,12 @@
                 android:minWidth="0dp"
                 android:paddingStart="4dp"
                 android:paddingEnd="4dp"
-                android:text="OLED" />
+                android:maxLines="1"
+                app:autoSizeTextType="uniform"
+                app:autoSizeMinTextSize="13dp"
+                app:autoSizeMaxTextSize="22dp"
+                app:autoSizeStepGranularity="1dp"
+                android:text="@string/ad_oled" />
 
             <TextView
                 android:id="@+id/segLookStyle2"
@@ -149,7 +160,12 @@
                 android:minWidth="0dp"
                 android:paddingStart="4dp"
                 android:paddingEnd="4dp"
-                android:text="Glass" />
+                android:maxLines="1"
+                app:autoSizeTextType="uniform"
+                app:autoSizeMinTextSize="13dp"
+                app:autoSizeMaxTextSize="22dp"
+                app:autoSizeStepGranularity="1dp"
+                android:text="@string/ad_glass" />
 
             <TextView
                 android:id="@+id/segLookStyle3"
@@ -159,7 +175,12 @@
                 android:minWidth="0dp"
                 android:paddingStart="4dp"
                 android:paddingEnd="4dp"
-                android:text="Contrast" />
+                android:maxLines="1"
+                app:autoSizeTextType="uniform"
+                app:autoSizeMinTextSize="13dp"
+                app:autoSizeMaxTextSize="22dp"
+                app:autoSizeStepGranularity="1dp"
+                android:text="@string/ad_contrast" />
 
             <TextView
                 android:id="@+id/segLookStyle4"
@@ -169,7 +190,12 @@
                 android:minWidth="0dp"
                 android:paddingStart="4dp"
                 android:paddingEnd="4dp"
-                android:text="Warm" />
+                android:maxLines="1"
+                app:autoSizeTextType="uniform"
+                app:autoSizeMinTextSize="13dp"
+                app:autoSizeMaxTextSize="22dp"
+                app:autoSizeStepGranularity="1dp"
+                android:text="@string/ad_warm" />
         </LinearLayout>
     </LinearLayout>
 
@@ -189,6 +215,7 @@
             android:gravity="center_vertical">
 
             <ImageView
+            android:importantForAccessibility="no"
                 style="@style/Widget.ApexDrive.RowIcon"
                 android:src="@drawable/ic_sym_palette" />
 
@@ -196,7 +223,7 @@
                 style="@style/Widget.ApexDrive.RowTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Accent" />
+                android:text="@string/ad_accent" />
 
             <TextView
                 android:id="@+id/tvLookAccent"
@@ -235,6 +262,7 @@
             android:gravity="center_vertical">
 
             <ImageView
+            android:importantForAccessibility="no"
                 style="@style/Widget.ApexDrive.RowIcon"
                 android:src="@drawable/ic_sym_wallpaper" />
 
@@ -242,7 +270,7 @@
                 style="@style/Widget.ApexDrive.RowTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Wallpaper" />
+                android:text="@string/ad_wallpaper" />
 
             <TextView
                 android:id="@+id/tvLookWallpaper"
@@ -280,6 +308,7 @@
         android:focusable="true">
 
         <ImageView
+            android:importantForAccessibility="no"
             style="@style/Widget.ApexDrive.RowIcon"
             android:src="@drawable/ic_sym_rounded_corner" />
 
@@ -293,7 +322,7 @@
                 style="@style/Widget.ApexDrive.RowTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Corners" />
+                android:text="@string/ad_corners" />
 
             <TextView
                 android:id="@+id/tvLookRadius"
@@ -316,7 +345,7 @@
                 android:minWidth="0dp"
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp"
-                android:text="Square" />
+                android:text="@string/ad_square" />
 
             <TextView
                 android:id="@+id/segLookRadius1"
@@ -324,7 +353,7 @@
                 android:minWidth="0dp"
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp"
-                android:text="Default" />
+                android:text="@string/ad_default" />
 
             <TextView
                 android:id="@+id/segLookRadius2"
@@ -332,7 +361,7 @@
                 android:minWidth="0dp"
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp"
-                android:text="Round" />
+                android:text="@string/ad_round" />
         </LinearLayout>
     </LinearLayout>
 
@@ -344,6 +373,7 @@
         android:focusable="true">
 
         <ImageView
+            android:importantForAccessibility="no"
             style="@style/Widget.ApexDrive.RowIcon"
             android:src="@drawable/ic_sym_opacity" />
 
@@ -357,7 +387,7 @@
                 style="@style/Widget.ApexDrive.RowTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Cards" />
+                android:text="@string/ad_cards" />
 
             <TextView
                 android:id="@+id/tvLookOpacity"
@@ -380,7 +410,7 @@
                 android:minWidth="0dp"
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp"
-                android:text="Solid" />
+                android:text="@string/ad_solid" />
 
             <TextView
                 android:id="@+id/segLookOpacity1"
@@ -388,7 +418,7 @@
                 android:minWidth="0dp"
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp"
-                android:text="Frosted" />
+                android:text="@string/ad_frosted" />
 
             <TextView
                 android:id="@+id/segLookOpacity2"
@@ -396,7 +426,7 @@
                 android:minWidth="0dp"
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp"
-                android:text="Clear" />
+                android:text="@string/ad_clear" />
         </LinearLayout>
     </LinearLayout>
 
@@ -408,6 +438,7 @@
         android:focusable="true">
 
         <ImageView
+            android:importantForAccessibility="no"
             style="@style/Widget.ApexDrive.RowIcon"
             android:src="@drawable/ic_sym_format_size" />
 
@@ -421,7 +452,7 @@
                 style="@style/Widget.ApexDrive.RowTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Text size" />
+                android:text="@string/ad_text_size" />
 
             <TextView
                 android:id="@+id/tvLookText"
@@ -444,7 +475,7 @@
                 android:minWidth="0dp"
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp"
-                android:text="Small" />
+                android:text="@string/ad_small" />
 
             <TextView
                 android:id="@+id/segLookText1"
@@ -452,7 +483,7 @@
                 android:minWidth="0dp"
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp"
-                android:text="Default" />
+                android:text="@string/ad_default" />
 
             <TextView
                 android:id="@+id/segLookText2"
@@ -460,7 +491,7 @@
                 android:minWidth="0dp"
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp"
-                android:text="Large" />
+                android:text="@string/ad_large" />
         </LinearLayout>
     </LinearLayout>
 
@@ -471,7 +502,7 @@
         android:layout_marginStart="8dp"
         android:layout_marginTop="24dp"
         android:textColor="@color/ad_label_2"
-        android:text="Status bar" />
+        android:text="@string/ad_status_bar" />
 
     <LinearLayout
         android:id="@+id/rowLookClockSize"
@@ -481,6 +512,7 @@
         android:focusable="true">
 
         <ImageView
+            android:importantForAccessibility="no"
             style="@style/Widget.ApexDrive.RowIcon"
             android:src="@drawable/ic_sym_schedule" />
 
@@ -494,7 +526,7 @@
                 style="@style/Widget.ApexDrive.RowTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Clock size" />
+                android:text="@string/ad_clock_size" />
 
             <TextView
                 android:id="@+id/tvLookClockSize"
@@ -517,7 +549,7 @@
                 android:minWidth="0dp"
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp"
-                android:text="Small" />
+                android:text="@string/ad_small" />
 
             <TextView
                 android:id="@+id/segLookClock1"
@@ -525,7 +557,7 @@
                 android:minWidth="0dp"
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp"
-                android:text="Default" />
+                android:text="@string/ad_default" />
 
             <TextView
                 android:id="@+id/segLookClock2"
@@ -533,7 +565,7 @@
                 android:minWidth="0dp"
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp"
-                android:text="Large" />
+                android:text="@string/ad_large" />
         </LinearLayout>
     </LinearLayout>
 
@@ -545,6 +577,7 @@
         android:focusable="true">
 
         <ImageView
+            android:importantForAccessibility="no"
             style="@style/Widget.ApexDrive.RowIcon"
             android:src="@drawable/ic_sym_schedule" />
 
@@ -558,14 +591,14 @@
                 style="@style/Widget.ApexDrive.RowTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Clock seconds" />
+                android:text="@string/ad_clock_seconds" />
 
             <TextView
                 android:id="@+id/tvLookSeconds"
                 style="@style/Widget.ApexDrive.RowDetail"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Shows 17:30:05" />
+                android:text="@string/ad_shows_17_30_05" />
         </LinearLayout>
         <androidx.appcompat.widget.SwitchCompat
             android:id="@+id/switchLookSeconds"
@@ -585,6 +618,7 @@
         android:focusable="true">
 
         <ImageView
+            android:importantForAccessibility="no"
             style="@style/Widget.ApexDrive.RowIcon"
             android:src="@drawable/ic_sym_thermostat" />
 
@@ -598,14 +632,14 @@
                 style="@style/Widget.ApexDrive.RowTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Temperature" />
+                android:text="@string/ad_temperature" />
 
             <TextView
                 android:id="@+id/tvLookStatusTemp"
                 style="@style/Widget.ApexDrive.RowDetail"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Outside temperature" />
+                android:text="@string/ad_outside_temperature" />
         </LinearLayout>
         <androidx.appcompat.widget.SwitchCompat
             android:id="@+id/switchLookStatusTemp"
@@ -625,6 +659,7 @@
         android:focusable="true">
 
         <ImageView
+            android:importantForAccessibility="no"
             style="@style/Widget.ApexDrive.RowIcon"
             android:src="@drawable/ic_sym_my_location" />
 
@@ -638,14 +673,14 @@
                 style="@style/Widget.ApexDrive.RowTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="GPS" />
+                android:text="@string/ad_gps" />
 
             <TextView
                 android:id="@+id/tvLookStatusGps"
                 style="@style/Widget.ApexDrive.RowDetail"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="GPS fix" />
+                android:text="@string/ad_gps_fix" />
         </LinearLayout>
         <androidx.appcompat.widget.SwitchCompat
             android:id="@+id/switchLookStatusGps"
@@ -665,6 +700,7 @@
         android:focusable="true">
 
         <ImageView
+            android:importantForAccessibility="no"
             style="@style/Widget.ApexDrive.RowIcon"
             android:src="@drawable/ic_sym_phone_iphone" />
 
@@ -678,14 +714,14 @@
                 style="@style/Widget.ApexDrive.RowTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Phone" />
+                android:text="@string/ad_phone" />
 
             <TextView
                 android:id="@+id/tvLookStatusPhone"
                 style="@style/Widget.ApexDrive.RowDetail"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Connected phone" />
+                android:text="@string/ad_connected_phone" />
         </LinearLayout>
         <androidx.appcompat.widget.SwitchCompat
             android:id="@+id/switchLookStatusPhone"
@@ -704,7 +740,7 @@
         android:layout_marginStart="8dp"
         android:layout_marginTop="24dp"
         android:textColor="@color/ad_label_2"
-        android:text="Side rail and Home" />
+        android:text="@string/ad_side_rail_and_home" />
 
     <LinearLayout
         android:id="@+id/rowLookRailLabels"
@@ -714,6 +750,7 @@
         android:focusable="true">
 
         <ImageView
+            android:importantForAccessibility="no"
             style="@style/Widget.ApexDrive.RowIcon"
             android:src="@drawable/ic_sym_view_sidebar" />
 
@@ -727,14 +764,14 @@
                 style="@style/Widget.ApexDrive.RowTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Rail labels" />
+                android:text="@string/ad_rail_labels" />
 
             <TextView
                 android:id="@+id/tvLookRailLabels"
                 style="@style/Widget.ApexDrive.RowDetail"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Names under the rail icons" />
+                android:text="@string/ad_names_under_the_rail_icons" />
         </LinearLayout>
         <androidx.appcompat.widget.SwitchCompat
             android:id="@+id/switchLookRailLabels"
@@ -754,6 +791,7 @@
         android:focusable="true">
 
         <ImageView
+            android:importantForAccessibility="no"
             style="@style/Widget.ApexDrive.RowIcon"
             android:src="@drawable/ic_sym_navigation" />
 
@@ -767,7 +805,7 @@
                 style="@style/Widget.ApexDrive.RowTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Drive" />
+                android:text="@string/ad_drive" />
 
             <TextView
                 android:id="@+id/tvLookTileDrive"
@@ -784,7 +822,7 @@
             android:layout_marginStart="12dp"
             android:padding="14dp"
             android:src="@drawable/ic_sym_arrow_upward"
-            android:contentDescription="Move Drive up" />
+            android:contentDescription="@string/ad_move_drive_up" />
         <androidx.appcompat.widget.SwitchCompat
             android:id="@+id/switchLookTileDrive"
             style="@style/Widget.ApexDrive.Switch"
@@ -803,6 +841,7 @@
         android:focusable="true">
 
         <ImageView
+            android:importantForAccessibility="no"
             style="@style/Widget.ApexDrive.RowIcon"
             android:src="@drawable/ic_sym_speed" />
 
@@ -816,7 +855,7 @@
                 style="@style/Widget.ApexDrive.RowTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Speed" />
+                android:text="@string/ad_speed" />
 
             <TextView
                 android:id="@+id/tvLookTileSpeed"
@@ -833,7 +872,7 @@
             android:layout_marginStart="12dp"
             android:padding="14dp"
             android:src="@drawable/ic_sym_arrow_upward"
-            android:contentDescription="Move Speed up" />
+            android:contentDescription="@string/ad_move_speed_up" />
         <androidx.appcompat.widget.SwitchCompat
             android:id="@+id/switchLookTileSpeed"
             style="@style/Widget.ApexDrive.Switch"
@@ -852,6 +891,7 @@
         android:focusable="true">
 
         <ImageView
+            android:importantForAccessibility="no"
             style="@style/Widget.ApexDrive.RowIcon"
             android:src="@drawable/ic_sym_music_note" />
 
@@ -865,7 +905,7 @@
                 style="@style/Widget.ApexDrive.RowTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Now playing" />
+                android:text="@string/ad_now_playing" />
 
             <TextView
                 android:id="@+id/tvLookTileMedia"
@@ -882,7 +922,7 @@
             android:layout_marginStart="12dp"
             android:padding="14dp"
             android:src="@drawable/ic_sym_arrow_upward"
-            android:contentDescription="Move Now playing up" />
+            android:contentDescription="@string/ad_move_now_playing_up" />
         <androidx.appcompat.widget.SwitchCompat
             android:id="@+id/switchLookTileMedia"
             style="@style/Widget.ApexDrive.Switch"
@@ -901,6 +941,7 @@
         android:focusable="true">
 
         <ImageView
+            android:importantForAccessibility="no"
             style="@style/Widget.ApexDrive.RowIcon"
             android:src="@drawable/ic_sym_phone_iphone" />
 
@@ -914,7 +955,7 @@
                 style="@style/Widget.ApexDrive.RowTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Phone" />
+                android:text="@string/ad_phone" />
 
             <TextView
                 android:id="@+id/tvLookTilePhone"
@@ -931,7 +972,7 @@
             android:layout_marginStart="12dp"
             android:padding="14dp"
             android:src="@drawable/ic_sym_arrow_upward"
-            android:contentDescription="Move Phone up" />
+            android:contentDescription="@string/ad_move_phone_up" />
         <androidx.appcompat.widget.SwitchCompat
             android:id="@+id/switchLookTilePhone"
             style="@style/Widget.ApexDrive.Switch"
@@ -950,6 +991,7 @@
         android:focusable="true">
 
         <ImageView
+            android:importantForAccessibility="no"
             style="@style/Widget.ApexDrive.RowIcon"
             android:src="@drawable/ic_sym_restart_alt" />
 
@@ -963,14 +1005,14 @@
                 style="@style/Widget.ApexDrive.RowTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Reset look" />
+                android:text="@string/ad_reset_look" />
 
             <TextView
                 android:id="@+id/tvLookReset"
                 style="@style/Widget.ApexDrive.RowDetail"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Back to the standard look" />
+                android:text="@string/ad_back_to_the_standard_look" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

@@ -41,7 +41,7 @@ public class GpsTelemetryManager implements LocationListener {
         void onHeadingUpdated(String headingText, float bearingDegrees);
         /** altitudeMeters and accuracyMeters are {@link Double#NaN}/{@link Float#NaN} when the fix has none. */
         void onCoordinatesUpdated(double latitude, double longitude, double altitudeMeters, float accuracyMeters);
-        void onTripUpdated(double distanceKm, long elapsedMinutes);
+        void onTripUpdated(double distanceKm, long movingMillis);
         /** satelliteCount is the number of satellites used in the fix, or -1 when the platform does not report it. */
         void onGpsStatusChanged(boolean hasFix, int satelliteCount);
     }
@@ -52,9 +52,9 @@ public class GpsTelemetryManager implements LocationListener {
     /** Fixes less accurate than this are ignored for speed, heading and trip. */
     private static final float MAX_ACCURACY_M = 50f;
     /** Fixes older than this (monotonic clock) are ignored. */
-    private static final long MAX_FIX_AGE_MS = 10_000L;
+    private static final long MAX_FIX_AGE_MS = 8_000L;
     /** No fix for this long means the receiver is searching again. */
-    private static final long FIX_LOST_MS = 8_000L;
+    private static final long FIX_LOST_MS = MAX_FIX_AGE_MS;
     private static final long GPS_INTERVAL_MS = 1000L;
     /** Trip is written to preferences at most this often, and on stop. */
     private static final long TRIP_SAVE_INTERVAL_MS = 5_000L;
@@ -73,7 +73,7 @@ public class GpsTelemetryManager implements LocationListener {
     private final PreferenceHelper prefHelper;
     private final TripAccumulator trip;
     private long lastTripSaveMs = 0L;
-    private float lastBearing = 0.0f;
+    private float lastBearing = Float.NaN;
     private float lastSpeedMps = 0.0f;
 
     private GpsState state = GpsState.SEARCHING;
@@ -99,13 +99,18 @@ public class GpsTelemetryManager implements LocationListener {
         this.listener = listener;
     }
 
+    static boolean fresh(GpsState state, long age) {
+        return state == GpsState.FIX && age >= 0 && age < FIX_LOST_MS;
+    }
+
     public GpsState getGpsState() {
-        return state;
+        if (state != GpsState.FIX) return state;
+        return lastLocation != null && fresh(state, ageMs(lastLocation)) ? state : GpsState.SEARCHING;
     }
 
     public void setUseMph(boolean useMph) {
         this.isMph = useMph;
-        if (listener != null && uiVisible && lastLocation != null) {
+        if (listener != null && uiVisible && getGpsState() == GpsState.FIX) {
             listener.onSpeedUpdated(UnitMath.speedForDisplay(lastSpeedMps, isMph), isMph ? "MPH" : "KM/H");
         }
     }
@@ -128,10 +133,24 @@ public class GpsTelemetryManager implements LocationListener {
         }
     }
 
+    public double getTripDistanceMeters() {
+        return trip.getDistanceMeters();
+    }
+
+    public long getTripMovingMillis() {
+        return trip.getMovingMillis();
+    }
+
     public void resetTrip() {
         trip.reset();
         saveTrip();
-        prevFix = null;
+        publishTrip();
+    }
+
+    /** Restores a previously captured trip snapshot (used by Trip Reset Undo). */
+    public void restoreTrip(double distanceMeters, long movingMillis) {
+        trip.undoReset(distanceMeters, movingMillis);
+        saveTrip();
         publishTrip();
     }
 
@@ -144,7 +163,9 @@ public class GpsTelemetryManager implements LocationListener {
         uiVisible = visible;
         if (visible) {
             if (started) registerSatelliteStatus();
-            publishAll();
+            notifyState();
+            if (getGpsState() == GpsState.FIX) publishAll();
+            else publishTrip();
         } else {
             // Pause 1 Hz GnssStatus UI callbacks behind CarPlay/Maps; Trip A GPS fixes keep running.
             unregisterSatelliteStatus();
@@ -159,7 +180,9 @@ public class GpsTelemetryManager implements LocationListener {
     /** Safe to call repeatedly (for example from onResume and after a permission result). */
     @SuppressLint("MissingPermission")
     public void start() {
-        if (locationManager == null || started) return;
+        if (locationManager == null) return;
+        if (started && hasPermission()) return;
+        if (started) stop();
         if (!hasPermission()) {
             setState(GpsState.NO_PERMISSION);
             return;
@@ -169,6 +192,7 @@ public class GpsTelemetryManager implements LocationListener {
                     LocationManager.GPS_PROVIDER, GPS_INTERVAL_MS, 0.0f, this, Looper.getMainLooper());
             started = true;
             if (uiVisible) registerSatelliteStatus();
+            notifyState();
             publishTrip(); // show the restored trip before the first fix
             setState(locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)
                     ? GpsState.SEARCHING : GpsState.PROVIDER_OFF);
@@ -190,6 +214,7 @@ public class GpsTelemetryManager implements LocationListener {
             unregisterSatelliteStatus();
         }
         started = false;
+        setState(GpsState.SEARCHING);
         prevFix = null; // do not bridge the time while updates were off
         saveTrip();
     }
@@ -260,11 +285,16 @@ public class GpsTelemetryManager implements LocationListener {
     private void setState(GpsState newState) {
         if (state == newState) return;
         state = newState;
+        if (state != GpsState.FIX) {
+            lastLocation = null;
+            lastBearing = Float.NaN;
+            lastSpeedMps = 0;
+        }
         notifyState();
     }
 
     private void notifyState() {
-        if (listener != null) listener.onGpsStatusChanged(state == GpsState.FIX, satellitesUsed);
+        if (listener != null && uiVisible) listener.onGpsStatusChanged(getGpsState() == GpsState.FIX, satellitesUsed);
     }
 
     private static long ageMs(Location l) {
@@ -275,11 +305,13 @@ public class GpsTelemetryManager implements LocationListener {
     public void onLocationChanged(Location location) {
         if (location == null) return;
         if (!LocationManager.GPS_PROVIDER.equals(location.getProvider())) return;
-        if (ageMs(location) > MAX_FIX_AGE_MS) return;
+        long age = ageMs(location);
+        if (!started || !fresh(GpsState.FIX, age)) return;
         if (location.hasAccuracy() && location.getAccuracy() > MAX_ACCURACY_M) return;
 
         mainHandler.removeCallbacks(fixLost);
-        mainHandler.postDelayed(fixLost, FIX_LOST_MS);
+        mainHandler.postDelayed(fixLost, FIX_LOST_MS - age);
+        lastLocation = location;
         setState(GpsState.FIX);
 
         float speedMps = -1f;
@@ -311,16 +343,15 @@ public class GpsTelemetryManager implements LocationListener {
             }
         }
         prevFix = location;
-        lastLocation = location;
 
         if (uiVisible) publishAll();
     }
 
     private void publishAll() {
-        if (listener == null || lastLocation == null) return;
+        if (listener == null || getGpsState() != GpsState.FIX) return;
         listener.onSpeedUpdated(UnitMath.speedForDisplay(lastSpeedMps, isMph), isMph ? "MPH" : "KM/H");
         int degrees = roundedBearing(lastBearing);
-        listener.onHeadingUpdated(bearingToDirection(degrees) + " " + degrees + "°", degrees);
+        listener.onHeadingUpdated(Float.isNaN(lastBearing) ? "–" : bearingToDirection(degrees) + " " + degrees + "°", degrees);
         Location l = lastLocation;
         listener.onCoordinatesUpdated(l.getLatitude(), l.getLongitude(),
                 l.hasAltitude() ? l.getAltitude() : Double.NaN,
@@ -334,7 +365,7 @@ public class GpsTelemetryManager implements LocationListener {
 
     private void publishTrip() {
         if (listener == null || !uiVisible) return;
-        listener.onTripUpdated(trip.getDistanceMeters() / 1000.0, trip.getMovingMinutes());
+        listener.onTripUpdated(trip.getDistanceMeters() / 1000.0, trip.getMovingMillis());
     }
 
     /**
