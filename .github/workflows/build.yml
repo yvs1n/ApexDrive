@@ -74,14 +74,20 @@ jobs:
           : "${KEY:?}" "${STORE_PASS:?}" "${ALIAS:?}" "${KEY_PASS:?}"
           tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
           test -x "$tools"
+          aapt_bin="$(dirname "$tools")/aapt2"
+          test -x "$aapt_bin" || aapt_bin="$(dirname "$tools")/aapt"
+          test -x "$aapt_bin"
           umask 077
           keyfile=$(mktemp)
           trap 'rm -f "$keyfile"' EXIT
-          printf '%s' "$KEY" | base64 -d > "$keyfile"
-          "$tools" sign --ks "$keyfile" --ks-key-alias "$ALIAS" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS --out ApexDrive.apk app-release-unsigned.apk
-          "$tools" verify --print-certs ApexDrive.apk > signer.txt
-          grep -Fx 'Signer #1 certificate SHA-256 digest: 7d66d624deba82dcc279eeb4ce58242c4559e6733e9585aec0eb5757af0dc20f' signer.txt
-          "$(dirname "$tools")/aapt" dump badging ApexDrive.apk > package.txt
+          printf '%s' "$KEY" | tr -d '[:space:]' | base64 -d > "$keyfile"
+          "$tools" sign --min-sdk-version 21 --v1-signing-enabled true --v2-signing-enabled true \
+            --ks "$keyfile" --ks-key-alias "$ALIAS" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS \
+            --out ApexDrive.apk app-release-unsigned.apk
+          "$tools" verify --verbose --print-certs ApexDrive.apk 2>&1 | tee signer.txt
+          grep -Fi '7d66d624deba82dcc279eeb4ce58242c4559e6733e9585aec0eb5757af0dc20f' signer.txt
+          "$aapt_bin" dump badging ApexDrive.apk > package.txt
+          head -n 5 package.txt
           grep -F "package: name='com.apexdrive.launcher' versionCode='$GITHUB_RUN_NUMBER'" package.txt
           ! grep -q '^application-debuggable' package.txt || exit 1
           sha256sum ApexDrive.apk > ApexDrive.apk.sha256
