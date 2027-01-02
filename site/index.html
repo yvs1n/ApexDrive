@@ -3,692 +3,195 @@
   lang="en"
   data-polarity="night"
   data-style="default"
-  data-accent="style"
   data-wallpaper="none"
-  data-radius="rounded"
-  data-opacity="solid"
-  data-scale="standard"
 >
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" id="meta-theme-color" content="#0b0e12" />
-    <title>ApexDrive v1.0: Native Android Head-Unit Launcher</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <meta name="theme-color" content="#101214" />
+    <title>ApexDrive · Interactive launcher</title>
     <meta
       name="description"
-      content="ApexDrive is an open-source Java launcher for 1024×600 Allwinner Android head units featuring offline solar themes, OsmAnd navigation, Topway radio control, and CarPlay Phone Link."
+      content="Try the ApexDrive Android head unit launcher in your browser. Explore a simulated drive, switch phones, tune the radio and customize the display."
     />
-    <meta property="og:title" content="ApexDrive v1.0: Native Android Head-Unit Launcher" />
-    <meta
-      property="og:description"
-      content="Open-source 1024×600 car launcher built in Java with offline solar Day and Night themes, OsmAnd maps, and CarPlay Phone Link."
-    />
-    <meta property="og:type" content="website" />
-    <meta property="og:image" content="./assets/screenshots/home-night.png" />
-    <link id="dynamic-favicon" rel="icon" type="image/svg+xml" href="./favicon.svg" />
-    <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+    <link rel="icon" href="./favicon.svg" />
     <link rel="manifest" href="./site.webmanifest" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <link rel="stylesheet" href="./tokens.css" />
     <link rel="stylesheet" href="./styles.css" />
-    <script src="./app.js" defer></script>
+    <script defer src="./icons.js"></script>
+    <script defer src="./app.js"></script>
+    <script defer src="./journey.js"></script>
+    <link rel="stylesheet" href="./journey.css" />
   </head>
   <body>
-    <header class="site-header-wrap">
-      <div class="site-top-bar">
-        <a class="brand-link" href="#top">
-          <svg class="brand-mark" viewBox="0 0 108 108" aria-hidden="true">
-            <rect x="2" y="2" width="104" height="104" rx="26" fill="var(--color-canvas)" stroke="var(--color-edge-strong)" stroke-width="2" />
-            <path d="M33,76 L54,30 L75,76 L60.5,76 L54,60 L47.5,76 Z" fill="var(--color-accent)" />
-          </svg>
-          <span>ApexDrive</span>
-        </a>
-
-        <nav class="nav-links" aria-label="Page sections">
-          <a class="nav-link" href="#simulator">Live Unit</a>
-          <a class="nav-link" href="#look">Look System</a>
-          <a class="nav-link" href="#captures">APK Captures</a>
-          <a class="nav-link" href="#hardware">Hardware</a>
-          <a class="nav-link" href="#install">Install</a>
-        </nav>
-
-        <div class="nav-actions">
-          <span class="nav-status-cluster">
-            <span class="status-dot" aria-hidden="true"></span>
-            <span>Release v1.0</span>
-          </span>
-          <button
-            type="button"
-            class="ad-switch"
-            id="nav-night-switch"
-            role="switch"
-            aria-checked="true"
-            aria-label="Toggle Night and Day theme"
-          ></button>
-          <a
-            class="ad-btn ad-btn-accent ad-btn-compact"
-            href="https://github.com/yvs1n/ApexDrive/releases/download/latest/ApexDrive.apk"
-          >
-            Download APK
-          </a>
-        </div>
+    <div id="journey">
+      <div id="stage">
+        <canvas id="pass" aria-hidden="true"></canvas>
+        <header>
+          <h1>
+            <svg viewBox="0 0 56 56" aria-hidden="true">
+              <path d="M0 51 25 5h7l24 46H40L28 28 16 51Z" /></svg
+            >ApexDrive
+          </h1>
+          <div class="tools">
+            <button
+              data-action="expand"
+              aria-label="Expand launcher"
+              title="Expand launcher (F)"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" />
+              </svg>
+            </button>
+            <a
+              href="https://github.com/yvs1n/ApexDrive/releases/download/latest/ApexDrive.apk"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" /></svg
+              >Download APK
+            </a>
+          </div>
+        </header>
+        <aside id="guide" aria-label="Guided drive">
+          <div id="chapter" aria-live="polite"></div>
+          <button id="task"></button>
+        </aside>
+        <main aria-label="ApexDrive interactive demo">
+          <div class="unit">
+            <div class="screen">
+              <nav aria-label="Launcher">
+                <button data-tab="home" aria-current="page">
+                  <i data-icon="home_fill"></i>Home
+                </button>
+                <button data-tab="phone">
+                  <i data-icon="phone_iphone"></i>Phone
+                </button>
+                <button data-tab="maps">
+                  <i data-icon="map_fill"></i>Maps
+                </button>
+                <button data-tab="audio">
+                  <i data-icon="music_note_fill"></i>Audio
+                </button>
+                <button data-tab="apps">
+                  <i data-icon="apps_fill"></i>Apps
+                </button>
+                <button data-tab="settings">
+                  <i data-icon="settings_fill"></i>Settings
+                </button>
+              </nav>
+              <div class="workspace">
+                <div class="status">
+                  <button data-action="clock" title="Change time format">
+                    <time></time>
+                  </button>
+                  <button
+                    data-action="temperature"
+                    title="Calibrate temperature"
+                  >
+                    <i data-icon="thermostat"></i><span id="weather"></span>
+                  </button>
+                  <button data-action="gps" title="Toggle simulated GPS signal">
+                    <b class="dot"></b>GPS
+                  </button>
+                  <button data-go="phone">
+                    <b class="dot"></b><span id="phoneName"></span>
+                  </button>
+                </div>
+                <div id="panel" tabindex="-1"></div>
+              </div>
+              <div id="notice" role="status" hidden></div>
+            </div>
+            <div class="hardware" aria-label="Head unit controls" role="group">
+              <label
+                class="rotary"
+                title="Scroll, drag or use arrow keys to adjust volume"
+              >
+                <span class="knob"
+                  ><input
+                    type="range"
+                    id="volume"
+                    min="0"
+                    max="100"
+                    value="38"
+                    aria-label="Volume"
+                /></span>
+                <span>VOL</span>
+              </label>
+              <div class="keys">
+                <button data-action="back" aria-label="Back" title="Back (Esc)">
+                  <i data-icon="back"></i>
+                </button>
+                <button data-go="home" aria-label="Home" title="Home">
+                  <i data-icon="home"></i>
+                </button>
+              </div>
+              <div class="keys">
+                <button
+                  data-action="prev"
+                  aria-label="Previous"
+                  title="Previous"
+                >
+                  <i data-icon="skip_previous_fill"></i>
+                </button>
+                <button
+                  data-action="play"
+                  aria-label="Play"
+                  title="Play / pause"
+                >
+                  <i data-icon="play_arrow_fill"></i>
+                </button>
+                <button data-action="next" aria-label="Next" title="Next">
+                  <i data-icon="skip_next_fill"></i>
+                </button>
+              </div>
+              <div class="keys">
+                <button
+                  data-action="theme"
+                  aria-label="Switch day or night"
+                  title="Day / night"
+                >
+                  <i data-icon="sun"></i>
+                </button>
+                <button
+                  data-action="look"
+                  aria-label="Customize appearance"
+                  title="Customize appearance"
+                >
+                  <i data-icon="tune"></i>
+                </button>
+              </div>
+              <label
+                class="rotary"
+                title="Scroll, drag or use arrow keys to adjust simulated speed"
+              >
+                <span>SPEED</span>
+                <span class="knob"
+                  ><input
+                    type="range"
+                    id="speed"
+                    min="0"
+                    max="160"
+                    value="68"
+                    aria-label="Simulated speed in kilometers per hour"
+                /></span>
+              </label>
+            </div>
+          </div>
+        </main>
+        <footer id="timeline">
+          <button id="drive">▷ &nbsp; Play tour</button>
+          <div id="stops" aria-label="Tour chapters"></div>
+          <button id="advance">Scroll to drive ↓</button>
+        </footer>
       </div>
-    </header>
-
-    <main id="top" class="site-main site-container">
-      <!-- HERO + 1:1 INTERACTIVE 1024x600 SIMULATOR -->
-      <section class="hero-stack" id="simulator" aria-labelledby="hero-title">
-        <div class="hero-release-head">
-          <div class="hero-title-group">
-            <span class="release-pill">
-              <span class="status-dot" aria-hidden="true"></span>
-              <span>v1.0 Release · 796 KB APK</span>
-            </span>
-            <h1 id="hero-title" class="hero-title">A cockpit built for resistive glass.</h1>
-            <p class="hero-subtitle">
-              Native Java launcher for 1024×600 Android head units without bloatware.
-            </p>
-          </div>
-          <div class="hero-quick-presets" role="group" aria-label="Quick Look presets">
-            <button type="button" class="ad-btn ad-btn-compact is-active" data-preset="night-default" aria-pressed="true">Default</button>
-            <button type="button" class="ad-btn ad-btn-compact" data-preset="day-crisp" aria-pressed="false">Day</button>
-            <button type="button" class="ad-btn ad-btn-compact" data-preset="glass-dusk" aria-pressed="false">Glass</button>
-            <button type="button" class="ad-btn ad-btn-compact" data-preset="oled-pitch" aria-pressed="false">OLED</button>
-            <button type="button" class="ad-btn ad-btn-compact" data-preset="warm-amber" aria-pressed="false">Warm</button>
-          </div>
-        </div>
-
-        <div class="hu-frame">
-          <div class="hu-screen" role="application" aria-label="Interactive ApexDrive 1024 by 600 launcher simulator">
-            <div class="hu-notifier" id="hu-notifier" data-kind="ok" role="status" aria-live="polite" hidden>
-              <span class="hu-notifier-dot" aria-hidden="true"></span>
-              <span id="hu-notifier-text">Ready</span>
-            </div>
-
-            <!-- FLOATING LEFT NAVIGATION RAIL (1:1 activity_main.xml) -->
-            <nav class="hu-rail" aria-label="Simulator screens">
-              <button type="button" class="hu-rail-btn is-active" data-tab="home" aria-current="page">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z" />
-                </svg>
-                <span>Home</span>
-              </button>
-              <button type="button" class="hu-rail-btn" data-tab="phone">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                  <rect x="6" y="2" width="12" height="20" rx="2" />
-                  <line x1="12" y1="18" x2="12.01" y2="18" />
-                </svg>
-                <span>Phone</span>
-              </button>
-              <button type="button" class="hu-rail-btn" data-tab="maps">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                  <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" />
-                </svg>
-                <span>Maps</span>
-              </button>
-              <button type="button" class="hu-rail-btn" data-tab="audio">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                  <path d="M9 18V5l12-2v13" />
-                  <circle cx="6" cy="18" r="3" />
-                  <circle cx="18" cy="16" r="3" />
-                </svg>
-                <span>Audio</span>
-              </button>
-              <button type="button" class="hu-rail-btn" data-tab="apps">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <circle cx="6" cy="6" r="1.8" /><circle cx="12" cy="6" r="1.8" /><circle cx="18" cy="6" r="1.8" />
-                  <circle cx="6" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="18" cy="12" r="1.8" />
-                  <circle cx="6" cy="18" r="1.8" /><circle cx="12" cy="18" r="1.8" /><circle cx="18" cy="18" r="1.8" />
-                </svg>
-                <span>Apps</span>
-              </button>
-              <button type="button" class="hu-rail-btn" data-tab="settings">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                  <circle cx="12" cy="12" r="3" />
-                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.2.46.62.77 1.12.82H21a2 2 0 0 1 0 4h-.09c-.5.05-.92.36-1.12.82z" />
-                </svg>
-                <span>Settings</span>
-              </button>
-            </nav>
-
-            <!-- WORKSPACE COLUMN -->
-            <div class="hu-main-col">
-              <!-- FLOATING TOP STATUS CAPSULE -->
-              <div class="hu-status-capsule">
-                <span class="hu-status-clock" id="hu-clock">10:41 PM</span>
-                <div class="hu-status-right">
-                  <span class="hu-status-item" id="hu-temp-readout">29°C - Car sensor</span>
-                  <span class="hu-status-item">
-                    <span class="hu-dot" data-tone="ok" aria-hidden="true"></span>
-                    <span>GPS</span>
-                  </span>
-                  <button type="button" class="hu-status-item" id="hu-status-phone-btn">
-                    <span class="hu-dot" id="hu-status-phone-dot" data-tone="ok" aria-hidden="true"></span>
-                    <span id="hu-status-phone-name">iPhone</span>
-                  </button>
-                </div>
-              </div>
-
-              <!-- 1. HOME SCREEN (1:1 home-night.png 2x2 asymmetry) -->
-              <section class="hu-panel hu-home-grid is-active" data-panel="home" aria-label="Home screen">
-                <article class="hu-surface">
-                  <span class="hu-surface-head">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                      <polygon points="3 11 22 2 13 21 11 13 3 11" />
-                    </svg>
-                    <span>Drive</span>
-                  </span>
-                  <div class="hu-drive-pills">
-                    <button type="button" class="hu-chip-btn" data-poi="Navigating Home in OsmAnd">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
-                      <span>Home</span>
-                    </button>
-                    <button type="button" class="hu-chip-btn" data-poi="Navigating to Work in OsmAnd">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
-                      <span>Work</span>
-                    </button>
-                    <button type="button" class="hu-chip-btn" data-poi="Searching nearby Fuel stations">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 22V6a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16"/><path d="M13 10h2a2 2 0 0 1 2 2v5a2 2 0 0 0 2 2v0a2 2 0 0 0 2-2V9l-3-3"/><path d="M6 10h4"/></svg>
-                      <span>Fuel</span>
-                    </button>
-                  </div>
-                  <button type="button" class="hu-accent-link" data-jump="maps">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/></svg>
-                    <span>Open Maps</span>
-                  </button>
-                </article>
-
-                <article class="hu-surface">
-                  <span class="hu-surface-head">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                      <path d="M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z" />
-                      <path d="M12 12l4-4" />
-                      <path d="M21 12a9 9 0 1 0-18 0" />
-                    </svg>
-                    <span>Speed</span>
-                  </span>
-                  <div class="hu-speed-figure">
-                    <span class="hu-speed-num" id="hu-speed-num">0</span>
-                    <span class="hu-speed-unit" id="hu-speed-unit">km/h</span>
-                  </div>
-                  <div class="hu-speed-foot">
-                    <span id="hu-trip-dist">Trip 0.0 km</span>
-                    <span id="hu-trip-avg">Avg -</span>
-                  </div>
-                </article>
-
-                <article class="hu-surface hu-media-card">
-                  <div class="hu-art-well" id="hu-home-art" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="var(--color-ink-3)">
-                      <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z" />
-                    </svg>
-                  </div>
-                  <div class="hu-media-body">
-                    <div>
-                      <p class="hu-media-title" id="hu-home-track">Nothing playing</p>
-                      <p class="hu-media-sub" id="hu-home-artist">Play something on your phone</p>
-                    </div>
-                    <div class="hu-round-controls">
-                      <button type="button" class="hu-round-btn" id="hu-home-prev" aria-label="Previous track">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" /></svg>
-                      </button>
-                      <button type="button" class="hu-round-btn" id="hu-home-play" aria-label="Play or pause media">
-                        <svg class="play-icon-shift" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
-                      </button>
-                      <button type="button" class="hu-round-btn" id="hu-home-next" aria-label="Next track">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6z" /></svg>
-                      </button>
-                    </div>
-                  </div>
-                </article>
-
-                <article class="hu-surface">
-                  <span class="hu-surface-head">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                      <rect x="6" y="2" width="12" height="20" rx="2" />
-                    </svg>
-                    <span>Phone</span>
-                  </span>
-                  <div>
-                    <p class="hu-media-title" id="hu-home-phone-name">iPhone</p>
-                    <p class="hu-media-sub" style="display:flex;align-items:center;gap:6px;">
-                      <span class="hu-dot" id="hu-home-phone-dot" data-tone="ok" aria-hidden="true"></span>
-                      <span id="hu-home-phone-state">Connected</span>
-                    </p>
-                  </div>
-                  <button type="button" class="hu-pill-btn hu-pill-btn--accent" id="hu-home-carplay-btn" style="margin-top:auto;">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 16.1A5 5 0 0 1 5.9 20M2 12.05A9 9 0 0 1 9.95 20M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><line x1="2" y1="20" x2="2.01" y2="20"/></svg>
-                    <span>Open CarPlay</span>
-                  </button>
-                </article>
-              </section>
-
-              <!-- 2. PHONE SCREEN (1:1 phone-night.png) -->
-              <section class="hu-panel hu-split-grid" data-panel="phone" aria-label="Phone and CarPlay link">
-                <div class="hu-surface">
-                  <div class="hu-phone-hero">
-                    <div class="hu-circle-badge">
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                        <rect x="6" y="2" width="12" height="20" rx="2" />
-                      </svg>
-                    </div>
-                    <div>
-                      <p class="hu-media-title" id="hu-phone-headline">iPhone is connected</p>
-                      <p class="hu-media-sub" style="display:flex;align-items:center;gap:6px;">
-                        <span class="hu-dot" id="hu-phone-main-dot" data-tone="ok" aria-hidden="true"></span>
-                        <span id="hu-phone-sub">Calls and audio</span>
-                      </p>
-                    </div>
-                  </div>
-                  <p class="hu-media-sub" id="hu-phone-note">CarPlay opens in Zlink 5.3.</p>
-                  <button type="button" class="hu-pill-btn hu-pill-btn--accent" id="hu-phone-carplay-btn">Open CarPlay</button>
-
-                  <div class="hu-row-well">
-                    <div class="hu-row-well-left">
-                      <div>
-                        <p class="hu-row-well-title">Open automatically</p>
-                        <p class="hu-row-well-sub">When iPhone connects</p>
-                      </div>
-                    </div>
-                    <button type="button" class="ad-switch" id="hu-auto-carplay-switch" role="switch" aria-checked="false" aria-label="Open CarPlay automatically"></button>
-                  </div>
-
-                  <button type="button" class="hu-row-well" id="hu-phone-test-fail-btn">
-                    <div class="hu-row-well-left">
-                      <div>
-                        <p class="hu-row-well-title">Test failed Bluetooth link</p>
-                        <p class="hu-row-well-sub">Verifies CarPlay does not auto-launch on error</p>
-                      </div>
-                    </div>
-                  </button>
-                </div>
-
-                <div class="hu-surface">
-                  <span class="hu-surface-head">Other phones</span>
-                  <div id="hu-device-list" style="display:flex;flex-direction:column;gap:8px;"></div>
-                  <div style="margin-top:auto;">
-                    <p class="hu-row-well-title">CarPlay not starting?</p>
-                    <button type="button" class="hu-accent-link" id="hu-bt-help-btn">Show steps</button>
-                  </div>
-                </div>
-              </section>
-
-              <!-- 3. MAPS SCREEN (1:1 maps-night.png) -->
-              <section class="hu-panel hu-split-grid" data-panel="maps" aria-label="Maps and navigation">
-                <div class="hu-surface">
-                  <span class="hu-surface-head">Where to?</span>
-                  <div class="hu-poi-grid" id="hu-poi-grid">
-                    <button type="button" class="hu-chip-btn" data-poi="Routing Home via OsmAnd">Home</button>
-                    <button type="button" class="hu-chip-btn" data-poi="Routing to Work via OsmAnd">Work</button>
-                    <button type="button" class="hu-chip-btn" data-poi="Finding nearby Fuel">Fuel</button>
-                    <button type="button" class="hu-chip-btn" data-poi="Finding nearby Parking">Parking</button>
-                    <button type="button" class="hu-chip-btn" data-poi="Finding nearby Coffee">Coffee</button>
-                    <button type="button" class="hu-chip-btn" data-poi="Finding nearby Hospital">Hospital</button>
-                  </div>
-                  <p class="hu-row-well-title" style="margin-top:auto;">Recent</p>
-                  <p class="hu-media-sub" id="hu-maps-recent">Dubai UAE Offline OBF ready. Places you visit appear here.</p>
-                </div>
-
-                <div class="hu-surface">
-                  <span class="hu-surface-head">Here</span>
-                  <div class="hu-speed-figure">
-                    <span class="hu-speed-num" id="hu-heading-val">N 0°</span>
-                  </div>
-                  <p class="hu-media-sub" style="display:flex;align-items:center;gap:6px;">
-                    <span class="hu-dot" data-tone="ok" aria-hidden="true"></span>
-                    <span id="hu-gps-quality">GPS fixed (4m)</span>
-                  </p>
-                  <p class="hu-media-sub" id="hu-maps-trip">Trip 0.0 km   0 min</p>
-                  <button type="button" class="hu-pill-btn hu-pill-btn--accent" id="hu-open-map-btn" style="margin-top:auto;">Open map</button>
-                  <div style="display:flex;justify-content:space-between;align-items:center;">
-                    <span class="hu-media-sub">OsmAnd</span>
-                    <button type="button" class="hu-accent-link" id="hu-sync-gps-btn">Sync GPS</button>
-                  </div>
-                </div>
-              </section>
-
-              <!-- 4. AUDIO SCREEN (1:1 audio-night.png) -->
-              <section class="hu-panel hu-split-grid" data-panel="audio" aria-label="Audio and FM Radio">
-                <div class="hu-surface">
-                  <div class="hu-audio-art-row">
-                    <div class="hu-audio-square" id="hu-audio-art" aria-hidden="true">
-                      <svg width="48" height="48" viewBox="0 0 24 24" fill="var(--color-ink-3)">
-                        <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z" />
-                      </svg>
-                    </div>
-                    <div>
-                      <p class="hu-media-title" id="hu-audio-track">Nothing playing</p>
-                      <p class="hu-media-sub" id="hu-audio-artist">Choose a source below</p>
-                    </div>
-                  </div>
-                  <div class="hu-round-controls" style="justify-content:center;margin-block:auto;">
-                    <button type="button" class="hu-round-btn" id="hu-audio-prev" aria-label="Previous track">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" /></svg>
-                    </button>
-                    <button type="button" class="hu-round-btn" id="hu-audio-play" aria-label="Play or pause phone audio">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
-                    </button>
-                    <button type="button" class="hu-round-btn" id="hu-audio-next" aria-label="Next track">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6z" /></svg>
-                    </button>
-                  </div>
-                  <div>
-                    <p class="hu-media-sub" style="margin-bottom:6px;">Sources</p>
-                    <div class="ad-seg-track" id="hu-audio-sources">
-                      <button type="button" class="seg-item" data-source="radio">Radio</button>
-                      <button type="button" class="seg-item is-active" data-source="phone">Phone</button>
-                      <button type="button" class="seg-item" data-source="spotify">Spotify</button>
-                      <button type="button" class="seg-item" data-source="usb">USB</button>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="hu-surface">
-                  <span class="hu-surface-head">Radio</span>
-                  <div class="hu-speed-figure">
-                    <span class="hu-speed-num" id="hu-radio-freq">87.5</span>
-                    <span class="hu-speed-unit">MHz</span>
-                  </div>
-                  <p class="hu-media-sub" id="hu-radio-state">Standby</p>
-                  <div class="hu-round-controls" style="justify-content:space-between;margin-top:auto;">
-                    <button type="button" class="hu-round-btn" id="hu-radio-down" aria-label="Previous station">&lt;</button>
-                    <button type="button" class="hu-round-btn" id="hu-radio-up" aria-label="Next station">&gt;</button>
-                  </div>
-                  <button type="button" class="hu-pill-btn" id="hu-radio-play-btn">Play radio</button>
-                  <button type="button" class="hu-accent-link" id="hu-open-radio-app-btn">Open radio app</button>
-                </div>
-              </section>
-
-              <!-- 5. APPS SCREEN (1:1 apps-day.png) -->
-              <section class="hu-panel hu-apps-layout" data-panel="apps" aria-label="Installed apps">
-                <input type="search" class="hu-search-pill" id="hu-app-search" placeholder="Search apps" aria-label="Search apps" />
-                <div class="hu-apps-grid" id="hu-apps-grid"></div>
-              </section>
-
-              <!-- 6. SETTINGS SCREEN (1:1 settings-look-day.png / settings-display-night.png / settings-about-day.png) -->
-              <section class="hu-panel hu-settings-split" data-panel="settings" aria-label="Settings">
-                <div class="hu-surface" style="padding:12px;">
-                  <button type="button" class="hu-subnav-btn" data-setup="phone">Phone &amp; CarPlay</button>
-                  <button type="button" class="hu-subnav-btn" data-setup="navigation">Navigation</button>
-                  <button type="button" class="hu-subnav-btn" data-setup="audio">Audio</button>
-                  <button type="button" class="hu-subnav-btn" data-setup="display">Display</button>
-                  <button type="button" class="hu-subnav-btn is-active" data-setup="look">Look</button>
-                  <button type="button" class="hu-subnav-btn" data-setup="about">About</button>
-                </div>
-
-                <div class="hu-surface" id="hu-setup-body" style="overflow-y:auto;"></div>
-              </section>
-            </div>
-          </div>
-        </div>
-
-        <!-- LIVE TELEMETRY PILL BAR BELOW SIMULATOR -->
-        <div class="telemetry-capsule" aria-label="Simulator hardware inputs">
-          <div class="telemetry-pair">
-            <label for="sim-speed-slider">Vehicle Speed</label>
-            <input type="range" id="sim-speed-slider" min="0" max="140" value="0" />
-            <span class="telemetry-readout" id="sim-speed-readout">0 km/h</span>
-          </div>
-          <div class="telemetry-pair">
-            <label for="sim-temp-slider">CAN Offset</label>
-            <input type="range" id="sim-temp-slider" min="-8" max="8" value="0" />
-            <span class="telemetry-readout" id="sim-temp-readout">29°C</span>
-          </div>
-          <button type="button" class="ad-btn ad-btn-compact" id="sim-demo-track-btn">Simulate Spotify Track</button>
-        </div>
-
-        <div class="release-highlights" aria-label="Key architectural pillars">
-          <article class="highlight-card">
-            <span class="highlight-icon" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
-            </span>
-            <h2>Offline Solar Switching</h2>
-            <p>Computes dusk and dawn locally from GPS fix so screens swap contrast before tunnel or sunset glare.</p>
-          </article>
-          <article class="highlight-card">
-            <span class="highlight-icon" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 7 10 10-5 5V2l5 5L7 17"/></svg>
-            </span>
-            <h2>Verified CarPlay Handshake</h2>
-            <p>Sends an active Bluetooth connection request first and keeps CarPlay closed if handshake fails.</p>
-          </article>
-          <article class="highlight-card">
-            <span class="highlight-icon" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/></svg>
-            </span>
-            <h2>Zero-Bloat 796 KB APK</h2>
-            <p>Compiles cleanly for ARMv7-a minSdk 21 with no Google Play Services, tracking SDKs, or background ads.</p>
-          </article>
-        </div>
-      </section>
-
-      <!-- LOOK SYSTEM STUDIO (1:1 settings-look-day.png primitives driving whole page + simulator) -->
-      <section id="look" aria-labelledby="look-heading">
-        <div class="section-card-head">
-          <div>
-            <h2 id="look-heading" class="section-heading">Same Look Engine Everywhere</h2>
-            <p class="section-sub">Every card radius, surface tone, accent dot, and wallpaper comes from Look.java and updates both this page and the live head unit above.</p>
-          </div>
-        </div>
-
-        <div class="ad-panel">
-          <div class="look-split">
-            <div class="look-row-box">
-              <div class="look-row-head">
-                <h3 class="look-row-title">Style</h3>
-                <span class="look-row-note" id="look-style-note">The standard ApexDrive look</span>
-              </div>
-              <div class="ad-seg-track" role="group" aria-label="Surface style">
-                <button type="button" class="seg-item is-active" data-ctrl-style="default">Default</button>
-                <button type="button" class="seg-item" data-ctrl-style="oled">OLED</button>
-                <button type="button" class="seg-item" data-ctrl-style="glass">Glass</button>
-                <button type="button" class="seg-item" data-ctrl-style="contrast">Contrast</button>
-                <button type="button" class="seg-item" data-ctrl-style="warm">Warm</button>
-              </div>
-            </div>
-
-            <div class="look-row-box">
-              <div class="look-row-head">
-                <h3 class="look-row-title">Accent</h3>
-                <span class="look-row-note" id="look-accent-note">From the style</span>
-              </div>
-              <div class="accent-circle-row" role="group" aria-label="Accent color swatches">
-                <button type="button" class="accent-dot-btn is-active" data-dot="style" data-ctrl-accent="style" aria-label="Style default accent"></button>
-                <button type="button" class="accent-dot-btn" data-dot="teal" data-ctrl-accent="teal" aria-label="Teal accent"></button>
-                <button type="button" class="accent-dot-btn" data-dot="amber" data-ctrl-accent="amber" aria-label="Amber accent"></button>
-                <button type="button" class="accent-dot-btn" data-dot="blue" data-ctrl-accent="blue" aria-label="Blue accent"></button>
-                <button type="button" class="accent-dot-btn" data-dot="green" data-ctrl-accent="green" aria-label="Green accent"></button>
-                <button type="button" class="accent-dot-btn" data-dot="red" data-ctrl-accent="red" aria-label="Red accent"></button>
-                <button type="button" class="accent-dot-btn" data-dot="violet" data-ctrl-accent="violet" aria-label="Violet accent"></button>
-                <button type="button" class="accent-dot-btn" data-dot="rose" data-ctrl-accent="rose" aria-label="Rose accent"></button>
-                <button type="button" class="accent-dot-btn" data-dot="platinum" data-ctrl-accent="platinum" aria-label="Platinum accent"></button>
-              </div>
-            </div>
-
-            <div class="look-row-box">
-              <div class="look-row-head">
-                <h3 class="look-row-title">Built-in Wallpaper</h3>
-                <span class="look-row-note">Day and Night multi-stop gradients</span>
-              </div>
-              <div class="ad-seg-track" role="group" aria-label="Wallpaper gradients">
-                <button type="button" class="seg-item is-active" data-ctrl-wallpaper="none">None</button>
-                <button type="button" class="seg-item" data-ctrl-wallpaper="dusk">Dusk</button>
-                <button type="button" class="seg-item" data-ctrl-wallpaper="aurora">Aurora</button>
-                <button type="button" class="seg-item" data-ctrl-wallpaper="ember">Ember</button>
-                <button type="button" class="seg-item" data-ctrl-wallpaper="ocean">Ocean</button>
-                <button type="button" class="seg-item" data-ctrl-wallpaper="graphite">Graphite</button>
-                <button type="button" class="seg-item" data-ctrl-wallpaper="forest">Forest</button>
-                <button type="button" class="seg-item" data-ctrl-wallpaper="sunset">Sunset</button>
-              </div>
-            </div>
-
-            <div class="look-row-box">
-              <div class="look-row-head">
-                <h3 class="look-row-title">Corners &amp; Card Opacity</h3>
-                <span class="look-row-note">Concentric radii and glass depth</span>
-              </div>
-              <div class="ad-seg-track" role="group" aria-label="Corner roundness">
-                <button type="button" class="seg-item" data-ctrl-radius="square">Square</button>
-                <button type="button" class="seg-item" data-ctrl-radius="crisp">Crisp</button>
-                <button type="button" class="seg-item is-active" data-ctrl-radius="rounded">Rounded</button>
-                <button type="button" class="seg-item" data-ctrl-radius="round">Round</button>
-              </div>
-              <div class="ad-seg-track" role="group" aria-label="Card opacity">
-                <button type="button" class="seg-item is-active" data-ctrl-opacity="solid">Solid</button>
-                <button type="button" class="seg-item" data-ctrl-opacity="frosted">Frosted</button>
-                <button type="button" class="seg-item" data-ctrl-opacity="clear">Clear</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- GENUINE ANDROID APK CAPTURES -->
-      <section id="captures" aria-labelledby="captures-heading">
-        <div class="section-card-head">
-          <div>
-            <h2 id="captures-heading" class="section-heading">Real APK Captures (1024×600)</h2>
-            <p class="section-sub">Compare the live web simulator above directly against screenshots captured from the compiled Android build.</p>
-          </div>
-        </div>
-
-        <div class="captures-split">
-          <div class="ad-panel captures-nav" role="tablist" aria-label="Android screenshot list">
-            <button type="button" class="hu-subnav-btn is-active" data-shot="./assets/screenshots/home-night.png" data-caption="Home Night — Default dark dashboard at 1024×600">Home Night</button>
-            <button type="button" class="hu-subnav-btn" data-shot="./assets/screenshots/home-day.png" data-caption="Home Day — Bright daylight aluminum canvas">Home Day</button>
-            <button type="button" class="hu-subnav-btn" data-shot="./assets/screenshots/home-glass.png" data-caption="Home Glass — Frosted translucency over Dusk wallpaper">Home Glass</button>
-            <button type="button" class="hu-subnav-btn" data-shot="./assets/screenshots/home-oled.png" data-caption="Home OLED — Pitch black canvas with lifted surfaces">Home OLED</button>
-            <button type="button" class="hu-subnav-btn" data-shot="./assets/screenshots/phone-night.png" data-caption="Phone &amp; CarPlay — Active link state and Zlink launcher">Phone &amp; CarPlay</button>
-            <button type="button" class="hu-subnav-btn" data-shot="./assets/screenshots/maps-night.png" data-caption="Maps — Quick POI destinations and OsmAnd offline shortcut">Maps &amp; Navigation</button>
-            <button type="button" class="hu-subnav-btn" data-shot="./assets/screenshots/audio-night.png" data-caption="Audio — Media artwork panel beside Topway FM Radio tuner">Audio &amp; Radio</button>
-            <button type="button" class="hu-subnav-btn" data-shot="./assets/screenshots/apps-day.png" data-caption="Apps — Searchable 5-column automotive app grid">Apps Drawer</button>
-            <button type="button" class="hu-subnav-btn" data-shot="./assets/screenshots/settings-look-day.png" data-caption="Settings Look — Embedded live mini preview and palette controls">Settings: Look</button>
-            <button type="button" class="hu-subnav-btn" data-shot="./assets/screenshots/settings-display-night.png" data-caption="Settings Display — Independent units, solar clock, and switches">Settings: Display</button>
-            <button type="button" class="hu-subnav-btn" data-shot="./assets/screenshots/settings-about-day.png" data-caption="Settings About — Build facts, licence details, and Home role status">Settings: About</button>
-          </div>
-
-          <figure class="ad-panel capture-frame">
-            <div class="capture-img-box">
-              <img
-                id="real-screen-img"
-                src="./assets/screenshots/home-night.png"
-                alt="ApexDrive Home Night captured on Android"
-                width="1024"
-                height="600"
-              />
-            </div>
-            <figcaption class="look-row-note" id="real-screen-caption">Home Night — Default dark dashboard at 1024×600</figcaption>
-          </figure>
-        </div>
-      </section>
-
-      <!-- TWO-COLUMN ABOUT-STYLE HARDWARE & USB INSTALL CARDS -->
-      <section id="hardware" aria-label="Hardware profile and USB installation">
-        <div class="two-panel-grid">
-          <div class="ad-panel">
-            <h2 class="section-heading" style="font-size:1.5rem;">Hardware Reality &amp; Quirks</h2>
-            <p class="look-row-note">Built and tested on a 2017 Hyundai Santa Fe Allwinner T3L unit (ARMv7-a, 2 GB RAM, Simple Soft XP CAN decoder).</p>
-
-            <div class="hu-row-well">
-              <div class="hu-row-well-left">
-                <div>
-                  <p class="hu-row-well-title">Phone &amp; Zlink 5.3 CarPlay</p>
-                  <p class="hu-row-well-sub">Probes real Bluetooth state before opening CarPlay; stays open when handshake fails.</p>
-                </div>
-              </div>
-              <span class="status-badge" data-tone="caution">MCU Dependent</span>
-            </div>
-
-            <div class="hu-row-well">
-              <div class="hu-row-well-left">
-                <div>
-                  <p class="hu-row-well-title">Topway FM Radio</p>
-                  <p class="hu-row-well-sub">Gates com.microntek.radio tune broadcasts behind active radio playback.</p>
-                </div>
-              </div>
-              <span class="status-badge">Verified</span>
-            </div>
-
-            <div class="hu-row-well">
-              <div class="hu-row-well-left">
-                <div>
-                  <p class="hu-row-well-title">Offline OsmAnd &amp; Solar Switch</p>
-                  <p class="hu-row-well-sub">Computes sunrise and sunset from GPS coordinates offline without server polling.</p>
-                </div>
-              </div>
-              <span class="status-badge">Native Java</span>
-            </div>
-
-            <div class="hu-row-well">
-              <div class="hu-row-well-left">
-                <div>
-                  <p class="hu-row-well-title">CAN Exterior Thermometer</p>
-                  <p class="hu-row-well-sub">Calibratable offset dialog (-10°C to +10°C) when sensor readings drift.</p>
-                </div>
-              </div>
-              <span class="status-badge">Calibratable</span>
-            </div>
-          </div>
-
-          <div class="ad-panel" id="install">
-            <h2 class="section-heading" style="font-size:1.5rem;">Install via USB</h2>
-            <p class="look-row-note">Compiled from main by GitHub Actions using R8 minification (minSdk 21, targetSdk 28).</p>
-
-            <div class="hu-row-well">
-              <div class="hu-row-well-left">
-                <div>
-                  <p class="hu-row-well-title">1. Download ApexDrive.apk</p>
-                  <p class="hu-row-well-sub">Copy the 796 KB APK to a FAT32 USB flash drive and install with File Manager.</p>
-                </div>
-              </div>
-            </div>
-
-            <div class="hu-row-well">
-              <div class="hu-row-well-left">
-                <div>
-                  <p class="hu-row-well-title">2. Grant Notification Access</p>
-                  <p class="hu-row-well-sub">Enable in Settings &gt; Audio so MediaSession streams track titles and artwork.</p>
-                </div>
-              </div>
-            </div>
-
-            <div class="hu-row-well">
-              <div class="hu-row-well-left">
-                <div>
-                  <p class="hu-row-well-title">3. Export Report on New Units</p>
-                  <p class="hu-row-well-sub">Use Settings &gt; Advanced &gt; Head unit report if radio or Bluetooth differ on your car.</p>
-                </div>
-              </div>
-            </div>
-
-            <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:auto;">
-              <a
-                class="ad-btn ad-btn-accent"
-                href="https://github.com/yvs1n/ApexDrive/releases/download/latest/ApexDrive.apk"
-              >
-                Download Latest APK
-              </a>
-              <a
-                class="ad-btn"
-                href="https://github.com/yvs1n/ApexDrive"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Source on GitHub
-              </a>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <footer class="footer-capsule">
-        <span>ApexDrive (MIT License). Built by Yassin Ragab (@yvs1n) and Ousama. Fonts: Atkinson Hyperlegible Next (SIL OFL 1.1).</span>
-        <div class="footer-links">
-          <a href="https://github.com/yvs1n/ApexDrive" target="_blank" rel="noopener noreferrer">GitHub</a>
-          <a href="https://github.com/yvs1n/ApexDrive/releases" target="_blank" rel="noopener noreferrer">Releases</a>
-          <a href="https://github.com/yvs1n/ApexDrive/blob/main/AGENT_HANDOFF.md" target="_blank" rel="noopener noreferrer">Handoff</a>
-        </div>
-      </footer>
-    </main>
+    </div>
+    <dialog aria-labelledby="sheetTitle"><div id="sheet"></div></dialog>
+    <input type="file" id="files" accept="audio/*" multiple hidden />
+    <audio id="player"></audio>
+    <noscript>Enable JavaScript to use the interactive launcher.</noscript>
   </body>
 </html>

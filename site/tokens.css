@@ -1,6 +1,4 @@
-/* Hallmark · theme: custom · idea: "ApexDrive 1:1 visual token engine from colors_ad.xml and Look.java" · vibe: "automotive cockpit clarity on obsidian glass" · surface: absolute */
-/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · weakest: none, pixel-matched directly to Android screenshots */
-
+/* ApexDrive Android palettes and Look settings. */
 @font-face {
   font-family: "Atkinson Hyperlegible Next";
   src: url("./assets/fonts/atkinson_next_regular.ttf") format("truetype");
@@ -80,7 +78,6 @@
   --color-edge-strong: rgba(255, 255, 255, 0.18);
   --color-separator: rgba(255, 255, 255, 0.08);
 
-  --color-ink-1: #f5ffffff;
   --color-ink-1: rgba(255, 255, 255, 0.96);
   --color-ink-2: #b4bcc7;
   --color-ink-3: #929ba8;
