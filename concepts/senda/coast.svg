@@ -1,0 +1,25 @@
+<svg viewBox="0 0 360 440" xmlns="http://www.w3.org/2000/svg">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#182648"/><stop offset=".28" stop-color="#b65477"/><stop offset=".52" stop-color="#ff9352"/><stop offset=".7" stop-color="#ffce89"/></linearGradient>
+ <linearGradient id="sea" x2="0" y2="1"><stop stop-color="#ff9977"/><stop offset=".16" stop-color="#a25271"/><stop offset=".66" stop-color="#293054"/><stop offset="1" stop-color="#191d38"/></linearGradient>
+ <filter id="paper"><feTurbulence baseFrequency=".61" numOctaves="3" stitchTiles="stitch"/></filter>
+ <path id="tree" d="M0 0l-3-36-8 2 6-7-5 1 6-10-4 1 5-10-4 2 7-23 6 21-4-2 5 12-4-2 7 11-5-2 6 9-9-3L2 0Z"/>
+</defs>
+<path fill="url(#sky)" d="M0 0h360v340H0z"/>
+<circle cx="201" cy="168" r="69" fill="#ffe299"/>
+<path fill="#ffae77" d="M15 138l118-6 11 3 64 2zm168 42 142-10 45 7zm-50 11 209-3-8 4zm-10 11 179-4-47 6z"/>
+<path fill="#ad4860" d="M0 128l66 30 14-3 66 46 39 12 46-6 71-39 58-9v104H0"/>
+<path fill="#653355" d="M0 166l40 6 18 21 21 3 36 17 75 20 53-11 70-35 47-5v84H0"/>
+<path fill="#362542" d="M0 156l62 57 15 2 21 14 49 8 12 5 92 5 58-29 51-24v79H0"/>
+<path fill="url(#sea)" d="M0 247h360v193H0z"/>
+<path fill="#ffc178" d="M90 248h185l-99 6 45 1-51 3 72 4-84 5 57 2-30 4 74 3-100 4 68 2-31 3 53 3-96 4 51 3-46 4 69 3-71 3 48 4-60 3 38-12-54-4 34-5-36-3 52-4-65-6 47-6-40-1 57-7-56-3 24-4-52-6z" opacity=".84"/>
+<path fill="#1d1931" d="M0 201l57 44 53 15 19 7-74 2 130 14-167 16H0M360 206l-33 19-20 22-52 11 64 7-61 9 102 5Z"/>
+<path fill="#100f23" d="M360 233l-53 36-54 20-13 14-110 24-130 1v112h360"/>
+<path fill="#0a1020" d="M0 228l73 64 36 19 62 39 189 24v66H0"/>
+<g fill="#100f23"><use href="#tree" transform="translate(310 281) scale(1.4)"/><use href="#tree" transform="translate(332 290) scale(2.2)"/><use href="#tree" transform="translate(275 301) scale(1.1)"/><use href="#tree" transform="translate(54 334) scale(2.3)"/><use href="#tree" transform="translate(84 336) scale(1.45)"/><use href="#tree" transform="translate(15 318) scale(3.5)"/></g>
+<path d="M70 440Q61 393 207 361T141 315Q322 319 246 360T235 440" fill="#493353"/>
+<path d="M132 440Q106 392 222 362T169 317Q305 327 229 362T151 440" fill="#ff9666"/>
+<path d="M241 439Q196 393 251 362M64 440Q50 392 197 362" fill="none" stroke="#f76d58" stroke-width="3"/>
+<path d="M116 77q10-3 14 3 3-7 13-8m-49 18q6-3 10 1 2-5 8-5" fill="none" stroke="#35223a" stroke-width="2.5"/>
+<path d="M0 0h360v440H0z" filter="url(#paper)" opacity=".14"/>
+</svg>
