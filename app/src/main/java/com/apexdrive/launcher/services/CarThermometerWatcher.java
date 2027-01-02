@@ -7,12 +7,15 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
+import android.net.ConnectivityManager;
+import android.net.NetworkInfo;
 import android.net.Uri;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.location.Location;
+import android.location.LocationListener;
 import android.location.LocationManager;
 import android.os.Bundle;
 import android.os.Handler;
@@ -48,7 +51,8 @@ import java.util.regex.Pattern;
  *
  * The raw reading of each source is kept separately and the calibration offset is applied
  * exactly once, when the value is published. With no reading at all the listener receives
- * "--" and a NaN temperature; nothing is invented.
+ * "" and a NaN temperature so the status bar hides the temperature indicator cleanly;
+ * nothing is invented.
  *
  * All state is read and written on the main thread. Worker threads (weather) hand their
  * result over with a single post to the main handler.
@@ -105,7 +109,6 @@ public class CarThermometerWatcher implements SensorEventListener {
     private static final Pattern NOT_OUTSIDE_KEY = Pattern.compile(
             "(?i).*(cpu|soc|chip|board|batt|bat_|coolant|water|oil|engine|inside|inner|indoor|cabin|interior"
                     + "|set|target|seat|unit|max|min|alarm|warn|enable|switch|show|display_mode).*");
-    private static final long SETTINGS_SCAN_MS = 5 * 60 * 1000L;
     private long lastSettingsScanAt = 0;
     /** Table and key that last gave a reading, read directly on later polls. */
     private Uri foundTable;
@@ -135,9 +138,12 @@ public class CarThermometerWatcher implements SensorEventListener {
     private int weatherFailures = 0;
     private boolean weatherFetching = false;
     private volatile int weatherGeneration;
+    private LocationListener coarseLocationListener;
+    private Runnable coarseLocationTimeout;
 
     public void disableWeather() {
         weatherGeneration++;
+        cancelCoarseLocationRequest();
         if (weatherExecutor != null) weatherExecutor.shutdownNow();
         weatherExecutor = null;
         weatherFetching = false;
@@ -158,6 +164,16 @@ public class CarThermometerWatcher implements SensorEventListener {
 
     static boolean acceptsWeather(int request, int current, boolean enabled) {
         return enabled && request == current;
+    }
+
+    /** True only when the user wants temperature shown and a real reading exists. */
+    public static boolean shouldDisplayTemperature(boolean statusEnabled, float tempCelsius) {
+        return statusEnabled && !Float.isNaN(tempCelsius);
+    }
+
+    /** Periodic vehicle polling only runs before the first boot scan or while a cached key exists. */
+    static boolean shouldRunPeriodicSettingsScan(boolean initialScanDone, boolean hasCachedKey) {
+        return !initialScanDone || hasCachedKey;
     }
 
     private boolean acceptsWeather(int request) {
@@ -308,6 +324,13 @@ public class CarThermometerWatcher implements SensorEventListener {
             bus.addListener(twTempListener);
             if (bus.isOpen()) {
                 bus.write(TwCarData.ID_OUTSIDE_TEMP & 0xFFFF, 0xff);
+            } else {
+                // TwBus opens asynchronously; re-query once open if no 0x0508 arrived yet.
+                pollHandler.postDelayed(() -> {
+                    if (!stopped && lastBroadcastAt == 0 && bus.isOpen()) {
+                        bus.write(TwCarData.ID_OUTSIDE_TEMP & 0xFFFF, 0xff);
+                    }
+                }, 2500L);
             }
         }
 
@@ -349,12 +372,65 @@ public class CarThermometerWatcher implements SensorEventListener {
             fetchOnlineWeather(last.getLatitude(), last.getLongitude());
         } else if (prefHelper.hasSavedWeatherLocation()) {
             fetchOnlineWeather(prefHelper.getSavedWeatherLat(), prefHelper.getSavedWeatherLon());
+        } else {
+            requestSingleCoarseLocationForWeather();
+        }
+    }
+
+    @android.annotation.SuppressLint("MissingPermission")
+    private void requestSingleCoarseLocationForWeather() {
+        if (stopped || !isOnlineWeatherEnabled() || !hasLocationPermission() || coarseLocationListener != null) return;
+        try {
+            LocationManager lm = (LocationManager) context.getSystemService(Context.LOCATION_SERVICE);
+            if (lm == null || !lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) return;
+            coarseLocationListener = new LocationListener() {
+                @Override public void onLocationChanged(Location loc) {
+                    cancelCoarseLocationRequest();
+                    if (!stopped && loc != null && (loc.getLatitude() != 0.0 || loc.getLongitude() != 0.0)) {
+                        onLocationUpdated(loc.getLatitude(), loc.getLongitude());
+                    }
+                }
+                @Override public void onStatusChanged(String p, int s, Bundle e) {}
+                @Override public void onProviderEnabled(String p) {}
+                @Override public void onProviderDisabled(String p) {}
+            };
+            lm.requestSingleUpdate(LocationManager.NETWORK_PROVIDER, coarseLocationListener, Looper.getMainLooper());
+            coarseLocationTimeout = this::cancelCoarseLocationRequest;
+            pollHandler.postDelayed(coarseLocationTimeout, 15_000L);
+        } catch (Exception ignored) {
+            cancelCoarseLocationRequest();
+        }
+    }
+
+    private void cancelCoarseLocationRequest() {
+        if (coarseLocationTimeout != null) {
+            pollHandler.removeCallbacks(coarseLocationTimeout);
+            coarseLocationTimeout = null;
+        }
+        if (coarseLocationListener != null) {
+            try {
+                LocationManager lm = (LocationManager) context.getSystemService(Context.LOCATION_SERVICE);
+                if (lm != null) lm.removeUpdates(coarseLocationListener);
+            } catch (Exception ignored) {}
+            coarseLocationListener = null;
         }
     }
 
     /** Weather makes network calls only when the user has allowed it and auto weather is on. */
     private boolean isOnlineWeatherEnabled() {
         return prefHelper.isOnlineWeatherAllowed() && prefHelper.isAutoWeatherEnabled();
+    }
+
+    @SuppressWarnings("deprecation")
+    private boolean hasActiveNetwork() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return false;
+            NetworkInfo info = cm.getActiveNetworkInfo();
+            return info != null && info.isConnected();
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     private static double round2(double v) {
@@ -402,6 +478,8 @@ public class CarThermometerWatcher implements SensorEventListener {
         if (latitude == 0.0 && longitude == 0.0) return;
         long now = SystemClock.elapsedRealtime();
         if (stopped || !retryDue(weatherFailures, now - lastWeatherAttemptAt)) return;
+        // Skip spawning HTTP threads when the head unit has no active internet connection.
+        if (!hasActiveNetwork()) return;
         final int generation = weatherGeneration;
         lastWeatherAttemptAt = now;
         weatherFetching = true;
@@ -696,7 +774,7 @@ public class CarThermometerWatcher implements SensorEventListener {
         }
 
         long now = SystemClock.elapsedRealtime();
-        if (prevScanAt == 0 || clearCached || now - prevScanAt >= SETTINGS_SCAN_MS) {
+        if (prevScanAt == 0 || clearCached) {
             scannedAt = now;
             Uri[] tables = {Settings.System.CONTENT_URI, Settings.Global.CONTENT_URI};
             for (Uri table : tables) {
@@ -886,15 +964,19 @@ public class CarThermometerWatcher implements SensorEventListener {
         pollHandler.postDelayed(new Runnable() {
             @Override
             public void run() {
-                // Polling is only a fallback: once the unit broadcasts, rely on that.
+                if (stopped) return;
+                // Only re-poll a vehicle source that has actually worked; if this unit
+                // has no car temp feed, stay quiet and wait passively for broadcasts.
                 long sinceBroadcast = SystemClock.elapsedRealtime() - lastBroadcastAt;
-                if (lastBroadcastAt == 0 || sinceBroadcast > VEHICLE_MAX_AGE_MS) {
-                    if (TwCarData.isAvailable() && TwBus.getInstance().isOpen()) {
-                        TwBus.getInstance().write(TwCarData.ID_OUTSIDE_TEMP & 0xFFFF, 0xff);
-                    }
+                if (lastBroadcastAt != 0 && sinceBroadcast > VEHICLE_MAX_AGE_MS
+                        && TwCarData.isAvailable() && TwBus.getInstance().isOpen()) {
+                    TwBus.getInstance().write(TwCarData.ID_OUTSIDE_TEMP & 0xFFFF, 0xff);
+                }
+                if (shouldRunPeriodicSettingsScan(lastSettingsScanAt != 0, foundTable != null)
+                        && (lastBroadcastAt == 0 || sinceBroadcast > VEHICLE_MAX_AGE_MS)) {
                     scheduleVehicleScan();
                 }
-                publish(); // lets a reading that has become stale drop out
+                publish(); // lets a reading that has become stale drop out and hide the pill
                 refreshWeatherIfDue();
                 pollHandler.postDelayed(this, POLL_INTERVAL_MS);
             }
@@ -944,7 +1026,7 @@ public class CarThermometerWatcher implements SensorEventListener {
         String desc = !displayedCity.isEmpty() ? displayedCity + " · " + displayedCondition : displayedCondition;
         String formatted;
         if (Float.isNaN(tempC)) {
-            formatted = String.format(Locale.US, "--°%s · %s", useFahrenheit ? "F" : "C", desc);
+            formatted = "";
         } else if (useFahrenheit) {
             formatted = String.format(Locale.US, "%.0f°F · %s", UnitMath.celsiusToFahrenheit(tempC), desc);
         } else {
@@ -968,6 +1050,7 @@ public class CarThermometerWatcher implements SensorEventListener {
     public void stop() {
         stopped = true;
         weatherGeneration++;
+        cancelCoarseLocationRequest();
         vehicleScanInFlight = false;
         weatherFetching = false; // a pending result is discarded with the handler queue
         pollHandler.removeCallbacksAndMessages(null);

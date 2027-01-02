@@ -7,8 +7,8 @@ import org.junit.Test;
 
 public class StateTransitionsTest {
     @Test public void staleFixCannotReappearOnResumeOrUnitChange() {
-        assertTrue(GpsTelemetryManager.fresh(FIX, 7999));
-        for (long age : new long[]{-1, 8000, 10001}) assertFalse(GpsTelemetryManager.fresh(FIX, age));
+        assertTrue(GpsTelemetryManager.fresh(FIX, 9999));
+        for (long age : new long[]{-1, 10000, 12000}) assertFalse(GpsTelemetryManager.fresh(FIX, age));
         for (GpsTelemetryManager.GpsState state : new GpsTelemetryManager.GpsState[]{SEARCHING, PROVIDER_OFF, NO_PERMISSION})
             assertFalse(GpsTelemetryManager.fresh(state, 1));
     }
@@ -51,5 +51,14 @@ public class StateTransitionsTest {
         assertFalse(CarThermometerWatcher.retryDue(2, 59999));
         assertTrue(CarThermometerWatcher.retryDue(2, 60000));
         assertTrue(CarThermometerWatcher.retryDue(90, 600000));
+    }
+
+    @Test public void temperatureHiddenAndSettingsRescanStoppedWhenUnavailable() {
+        assertFalse(CarThermometerWatcher.shouldDisplayTemperature(true, Float.NaN));
+        assertFalse(CarThermometerWatcher.shouldDisplayTemperature(false, 22.5f));
+        assertTrue(CarThermometerWatcher.shouldDisplayTemperature(true, 22.5f));
+        assertTrue(CarThermometerWatcher.shouldRunPeriodicSettingsScan(false, false));
+        assertFalse(CarThermometerWatcher.shouldRunPeriodicSettingsScan(true, false));
+        assertTrue(CarThermometerWatcher.shouldRunPeriodicSettingsScan(true, true));
     }
 }

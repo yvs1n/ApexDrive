@@ -49,12 +49,12 @@ public class GpsTelemetryManager implements LocationListener {
     /** Real receiver state, so the UI can tell "no signal yet" from "permission denied" from "GPS off". */
     public enum GpsState { NO_PERMISSION, PROVIDER_OFF, SEARCHING, FIX }
 
-    /** Fixes less accurate than this are ignored for speed, heading and trip. */
-    private static final float MAX_ACCURACY_M = 50f;
-    /** Fixes older than this (monotonic clock) are ignored. */
-    private static final long MAX_FIX_AGE_MS = 8_000L;
-    /** No fix for this long means the receiver is searching again. */
-    private static final long FIX_LOST_MS = MAX_FIX_AGE_MS;
+    /** Fixes less accurate than this are ignored for speed, heading and live GPS status. */
+    private static final float MAX_LIVE_ACCURACY_M = 150f;
+    /** Trip odometer only integrates fixes at least this accurate so parked jitter never adds distance. */
+    private static final float MAX_TRIP_ACCURACY_M = 50f;
+    /** No live fix received for this long (device monotonic clock) means the receiver is searching again. */
+    private static final long FIX_LOST_MS = 10_000L;
     private static final long GPS_INTERVAL_MS = 1000L;
     /** Trip is written to preferences at most this often, and on stop. */
     private static final long TRIP_SAVE_INTERVAL_MS = 5_000L;
@@ -69,7 +69,9 @@ public class GpsTelemetryManager implements LocationListener {
     private boolean uiVisible = true;
 
     private Location lastLocation = null;   // last accepted GPS fix
+    private long lastFixReceivedMs = -1L;   // SystemClock.elapsedRealtime() when last live fix arrived
     private Location prevFix = null;        // baseline for the next trip segment
+    private long prevFixReceivedMs = -1L;
     private final PreferenceHelper prefHelper;
     private final TripAccumulator trip;
     private long lastTripSaveMs = 0L;
@@ -99,13 +101,15 @@ public class GpsTelemetryManager implements LocationListener {
         this.listener = listener;
     }
 
-    static boolean fresh(GpsState state, long age) {
-        return state == GpsState.FIX && age >= 0 && age < FIX_LOST_MS;
+    static boolean fresh(GpsState state, long elapsedSinceReceiptMs) {
+        return state == GpsState.FIX && elapsedSinceReceiptMs >= 0 && elapsedSinceReceiptMs < FIX_LOST_MS;
     }
 
     public GpsState getGpsState() {
         if (state != GpsState.FIX) return state;
-        return lastLocation != null && fresh(state, ageMs(lastLocation)) ? state : GpsState.SEARCHING;
+        if (lastLocation == null || lastFixReceivedMs < 0L) return GpsState.SEARCHING;
+        long elapsed = SystemClock.elapsedRealtime() - lastFixReceivedMs;
+        return fresh(state, elapsed) ? state : GpsState.SEARCHING;
     }
 
     public void setUseMph(boolean useMph) {
@@ -216,6 +220,7 @@ public class GpsTelemetryManager implements LocationListener {
         started = false;
         setState(GpsState.SEARCHING);
         prevFix = null; // do not bridge the time while updates were off
+        prevFixReceivedMs = -1L;
         saveTrip();
     }
 
@@ -287,6 +292,7 @@ public class GpsTelemetryManager implements LocationListener {
         state = newState;
         if (state != GpsState.FIX) {
             lastLocation = null;
+            lastFixReceivedMs = -1L;
             lastBearing = Float.NaN;
             lastSpeedMps = 0;
         }
@@ -297,31 +303,28 @@ public class GpsTelemetryManager implements LocationListener {
         if (listener != null && uiVisible) listener.onGpsStatusChanged(getGpsState() == GpsState.FIX, satellitesUsed);
     }
 
-    private static long ageMs(Location l) {
-        return (SystemClock.elapsedRealtimeNanos() - l.getElapsedRealtimeNanos()) / 1_000_000L;
-    }
-
     @Override
     public void onLocationChanged(Location location) {
-        if (location == null) return;
+        if (location == null || !started) return;
         if (!LocationManager.GPS_PROVIDER.equals(location.getProvider())) return;
-        long age = ageMs(location);
-        if (!started || !fresh(GpsState.FIX, age)) return;
-        if (location.hasAccuracy() && location.getAccuracy() > MAX_ACCURACY_M) return;
+        if (location.hasAccuracy() && location.getAccuracy() > MAX_LIVE_ACCURACY_M) return;
 
+        // Stamp arrival time from the host monotonic clock instead of trusting the GPS HAL's
+        // getElapsedRealtimeNanos(), which on Allwinner/Topway API 27 head units can be slightly
+        // ahead (negative age), zero, or shifted after ACC deep sleep.
+        long nowMs = SystemClock.elapsedRealtime();
         mainHandler.removeCallbacks(fixLost);
-        mainHandler.postDelayed(fixLost, FIX_LOST_MS - age);
+        mainHandler.postDelayed(fixLost, FIX_LOST_MS);
         lastLocation = location;
+        lastFixReceivedMs = nowMs;
         setState(GpsState.FIX);
 
+        long dtMs = prevFixReceivedMs > 0L ? (nowMs - prevFixReceivedMs) : -1L;
         float speedMps = -1f;
         if (location.hasSpeed()) {
             speedMps = location.getSpeed();
-        } else if (prevFix != null) {
-            long dtMs = (location.getElapsedRealtimeNanos() - prevFix.getElapsedRealtimeNanos()) / 1_000_000L;
-            if (dtMs > 0 && dtMs <= 5000) {
-                speedMps = prevFix.distanceTo(location) / (dtMs / 1000f);
-            }
+        } else if (prevFix != null && dtMs > 0 && dtMs <= 5000) {
+            speedMps = prevFix.distanceTo(location) / (dtMs / 1000f);
         }
         lastSpeedMps = Math.max(0f, speedMps);
 
@@ -333,16 +336,18 @@ public class GpsTelemetryManager implements LocationListener {
             lastBearing = b < 0 ? b + 360f : b;
         }
 
-        if (prevFix != null) {
-            long dtMs = (location.getElapsedRealtimeNanos() - prevFix.getElapsedRealtimeNanos()) / 1_000_000L;
-            trip.addSegment(prevFix.distanceTo(location), dtMs, speedMps);
-            long nowMs = SystemClock.elapsedRealtime();
-            if (nowMs - lastTripSaveMs >= TRIP_SAVE_INTERVAL_MS) {
-                lastTripSaveMs = nowMs;
-                saveTrip();
+        boolean accurateForTrip = !location.hasAccuracy() || location.getAccuracy() <= MAX_TRIP_ACCURACY_M;
+        if (accurateForTrip) {
+            if (prevFix != null && dtMs > 0) {
+                trip.addSegment(prevFix.distanceTo(location), dtMs, speedMps);
+                if (nowMs - lastTripSaveMs >= TRIP_SAVE_INTERVAL_MS) {
+                    lastTripSaveMs = nowMs;
+                    saveTrip();
+                }
             }
+            prevFix = location;
+            prevFixReceivedMs = nowMs;
         }
-        prevFix = location;
 
         if (uiVisible) publishAll();
     }

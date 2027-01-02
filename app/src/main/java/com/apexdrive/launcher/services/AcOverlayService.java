@@ -52,6 +52,7 @@ public final class AcOverlayService extends Service {
     private static final int NOTIFICATION_ID = 5609;
     private static final long AUTO_HIDE_MS = 3200L;
 
+    private static final String ACTION_TEST_PREVIEW = "com.apexdrive.launcher.ACTION_TEST_AC_PREVIEW";
     private static volatile boolean sRunning = false;
     private static volatile boolean sAttachFailed = false;
     private static volatile int sFramesSeen = 0;
@@ -130,6 +131,23 @@ public final class AcOverlayService extends Service {
         }
     }
 
+    public static boolean showTestPreview(Context context) {
+        if (context == null || !canDrawOverlays(context)) return false;
+        Intent intent = new Intent(context.getApplicationContext(), AcOverlayService.class);
+        intent.setAction(ACTION_TEST_PREVIEW);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.getApplicationContext().startForegroundService(intent);
+            } else {
+                context.getApplicationContext().startService(intent);
+            }
+            return true;
+        } catch (Throwable t) {
+            sLastError = "preview: " + t.getClass().getSimpleName() + ": " + t.getMessage();
+            return false;
+        }
+    }
+
     public static void stop(Context context) {
         if (context == null) return;
         try {
@@ -179,6 +197,22 @@ public final class AcOverlayService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && ACTION_TEST_PREVIEW.equals(intent.getAction())) {
+            if (!sRunning || !canDrawOverlays(this)) {
+                stopSelf();
+                return START_NOT_STICKY;
+            }
+            // Sample 2015 Santa Fe 0x0509 frame: Power+A/C+Dual, Face+Feet fan 4, 21.5C / 22.0C
+            SantaFeAcDecoder.AcState sample = SantaFeAcDecoder.decode(new byte[]{(byte) 0xC4, (byte) 0x64, 16, 17, 0, 0});
+            if (sample != null) {
+                mainHandler.post(() -> showHud(sample));
+            }
+            if (!prefHelper.isAcHudEnabled()) {
+                mainHandler.postDelayed(this::stopSelf, AUTO_HIDE_MS + 400L);
+                return START_NOT_STICKY;
+            }
+            return START_STICKY;
+        }
         if (!sRunning || !canDrawOverlays(this) || !prefHelper.isAcHudEnabled()) {
             stopSelf();
             return START_NOT_STICKY;

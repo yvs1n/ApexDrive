@@ -264,11 +264,13 @@ public class PreferenceHelper {
     @SuppressWarnings("unused")
     private static final String KEY_RECENT_APPS = "recent_apps_list";
 
-    // --- Online weather consent (P-38). Default OFF: no network call is made until set. ---
+    // --- Online weather (Open-Meteo, 2-decimal rounded ~1 km cell, zero PII). ---
+    // Enabled by default so temperature works out of the box like the stock launcher;
+    // drivers can turn it off anytime in Settings > Navigation.
     private static final String KEY_ONLINE_WEATHER_ALLOWED = "online_weather_allowed";
 
     public boolean isOnlineWeatherAllowed() {
-        return prefs.getBoolean(KEY_ONLINE_WEATHER_ALLOWED, false);
+        return prefs.getBoolean(KEY_ONLINE_WEATHER_ALLOWED, true);
     }
 
     public void setOnlineWeatherAllowed(boolean allowed) {
@@ -398,10 +400,12 @@ public class PreferenceHelper {
     }
 
     // --- ApexDrive AC Climate HUD overlay (driven by CANbus 0x0509) ---
+    // Default OFF: Topway's factory system AC popup draws at a higher window layer over all apps.
+    // Enable only if the factory AC display is turned off in Car Settings.
     private static final String KEY_AC_HUD_ENABLED = "ac_hud_enabled";
 
     public boolean isAcHudEnabled() {
-        return prefs.getBoolean(KEY_AC_HUD_ENABLED, true);
+        return prefs.getBoolean(KEY_AC_HUD_ENABLED, false);
     }
 
     public void setAcHudEnabled(boolean enabled) {
