@@ -13,14 +13,48 @@ launch() { adb shell am start -W -n "$component"; }
 expect() {
   sleep 1
   screen=$(adb shell dumpsys activity top)
-  grep -E -q "\.\.S\.\.\.\.\. .*id/railBtn$1}" <<< "$screen" || { echo "Expected $1"; adb logcat -d -s AndroidRuntime:E; exit 1; }
+  grep -E -q "\.\.S\.\.\.\.\. .*id/railBtn$1}" <<< "$screen" || {
+    echo "Expected $1"
+    grep -E 'appRoot|driverRail|railBtn' <<< "$screen" || true
+    adb logcat -d -s AndroidRuntime:E
+    exit 1
+  }
   echo "Passed $1"
+}
+tap_rail() {
+  local target="$1"
+  local coords
+  coords=$(awk -v id="id/railBtn${target}}" '
+    /DecorView/ { in_tree=1; next }
+    !in_tree { next }
+    {
+      match($0, /^ */)
+      ind = RLENGTH
+      if (match($0, /[0-9]+,[0-9]+-[0-9]+,[0-9]+/)) {
+        split(substr($0, RSTART, RLENGTH), b, /[,-]/)
+        px = 0; py = 0
+        for (d = ind - 1; d >= 0; d--) {
+          if (d in ox) { px = ox[d]; py = oy[d]; break }
+        }
+        x1 = px + b[1]; y1 = py + b[2]; x2 = px + b[3]; y2 = py + b[4]
+        ox[ind] = x1; oy[ind] = y1
+        for (k in ox) if (k > ind) { delete ox[k]; delete oy[k] }
+        if (index($0, id) > 0) {
+          printf "%d %d\n", int((x1 + x2) / 2), int((y1 + y2) / 2)
+          exit
+        }
+      }
+    }
+  ' <<< "$screen")
+  test -n "$coords" || { echo "Could not find bounds for railBtn$target"; exit 1; }
+  read -r tx ty <<< "$coords"
+  adb shell input tap "$tx" "$ty"
 }
 launch
 expect Dash
-for step in 256:Maps 426:Audio 597:CarPlay 768:Apps 938:Setup 85:Dash; do
-  adb shell input tap "${step%:*}" 566
-  expect "${step#*:}"
+for tab in Maps Audio CarPlay Apps Setup Dash; do
+  tap_rail "$tab"
+  expect "$tab"
 done
 adb shell am force-stop "$pkg"
 adb shell pm revoke "$pkg" android.permission.ACCESS_FINE_LOCATION
